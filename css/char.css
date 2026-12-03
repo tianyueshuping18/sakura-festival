@@ -198,3 +198,96 @@
     padding:20px 22px 20px 20px !important;
   }
 }
+
+
+/* ==========================================================================
+   游戏内全身立绘修正（2026-12-04 三次修正）
+   上一版 .sprite{height:86vh} + img{height:100%} → 容器顶部跑到屏幕外，只剩腿。
+   现在容器高度交给图片（height:auto），靠 bottom 定位，立绘整个人都在画面里。
+   ========================================================================== */
+
+/* ---- 桌面 / 横屏 ---- */
+.sprite{
+  height:auto !important;
+  display:flex !important;
+  align-items:flex-end !important;
+  justify-content:center !important;
+}
+.sprite img{
+  height:auto !important;
+  width:auto !important;
+  max-height:78vh !important;
+  max-width:46vw !important;
+  object-fit:contain !important;
+  display:block !important;
+}
+
+/* ---- 竖屏 ---- */
+@media (orientation: portrait){
+  .sprite{
+    bottom:24vh !important;
+    height:auto !important;
+    max-height:56vh !important;
+  }
+  .sprite img{
+    height:auto !important;
+    width:auto !important;
+    max-height:52vh !important;
+    max-width:88vw !important;
+    object-fit:contain !important;
+    display:block !important;
+  }
+}
+
+/* ---- 矮横屏 ---- */
+@media (orientation: landscape) and (max-height:520px){
+  .sprite img{max-height:70vh !important;max-width:40vw !important}
+}
+
+
+/* ==========================================================================
+   游戏内全身立绘修正 v2（2026-12-04 四次修正）
+   flex 容器里 .sprite img{width:auto} 会塌成 0 宽（absolute + 内容宽度循环依赖）。
+   改回块级布局：.sprite 是 absolute，宽度 shrink-to-fit，图片按自身比例撑开。
+   ========================================================================== */
+
+.sprite{
+  display:block !important;
+  height:auto !important;
+  width:auto !important;
+  max-width:96vw !important;
+  transform-origin:bottom center !important;
+}
+.sprite img{
+  display:block !important;
+  width:auto !important;
+  height:auto !important;
+  max-height:78vh !important;
+  max-width:46vw !important;
+  object-fit:contain !important;
+}
+
+@media (orientation: portrait){
+  .sprite{
+    bottom:24vh !important;
+    display:block !important;
+    height:auto !important;
+    width:auto !important;
+    max-width:94vw !important;
+  }
+  .sprite img{
+    display:block !important;
+    height:auto !important;
+    width:auto !important;
+    max-height:52vh !important;
+    max-width:92vw !important;
+  }
+  /* center 定位时 transform 里已经有 translateX(-50%)，别被上面覆盖 */
+  .sprite[data-pos="center"]{left:50% !important;right:auto !important}
+  .sprite[data-pos="center"].on{transform:translateX(-50%) translateY(0) scale(1) !important}
+  .sprite[data-pos="center"].dim{transform:translateX(-50%) translateY(6px) scale(.985) !important}
+}
+
+@media (orientation: landscape) and (max-height:520px){
+  .sprite img{max-height:70vh !important;max-width:40vw !important}
+}
