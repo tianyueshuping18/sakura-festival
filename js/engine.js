@@ -276,12 +276,15 @@
     } catch (e3) {}
   }
 
-  /* 旁白 / 内心独白：assets/voice/narr/<fnv1a('narr|text')>.mp3 */
+  /* 旁白 / 内心独白：跟着主角性别走
+     男主 → assets/voice/narr/<fnv1a('narr|text')>.mp3    （男声）
+     女主 → assets/voice/narr_f/<fnv1a('narr_f|text')>.mp3（女声） */
   function speakNarr(text) {
     if (!SET.voice || skipMode) return;
+    var key = (S && S.gender === 'f') ? 'narr_f' : 'narr';
     try {
       stopVoice();
-      var a = new Audio('assets/voice/narr/' + fnv1a('narr|' + text) + '.mp3');
+      var a = new Audio('assets/voice/' + key + '/' + fnv1a(key + '|' + text) + '.mp3');
       a.volume = Math.max(0, Math.min(1, Number(SET.voiceVol) * 0.85));
       var pr = a.play();
       if (pr && pr.catch) pr.catch(function () {});

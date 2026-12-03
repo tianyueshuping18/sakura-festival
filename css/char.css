@@ -112,3 +112,89 @@
   .char-desc,.char-secret,.char-line{max-width:100%}
   .panel-body{padding-right:18px}
 }
+
+
+/* ==========================================================================
+   全身立绘适配（2026-12-04）
+   立绘从 1000x1000 头像裁切换成 1620x2118 官方全身立绘（同一部 galgame，画风统一）。
+   全身图比例 0.765，按原来的「高=60vh / 鉴赏 184~230px」会显得又瘦又小，这里整体放大：
+     - 游戏内：按屏高撑到 86vh，竖屏 56vh 并抬到对话框上方
+     - 鉴赏：桌面 380px 高、竖屏 380px 容器高度，用 object-fit: contain 保证全身完整
+   ========================================================================== */
+
+/* ---- 游戏内立绘 ---- */
+.sprite{height:clamp(340px,86vh,900px) !important}
+.sprite img{max-height:86vh !important;object-fit:contain !important}
+
+/* ---- 鉴赏页立绘 ---- */
+.char-pic{max-height:none !important;padding-top:0 !important}
+.char-pic img{max-height:380px !important;max-width:100% !important;width:auto !important;height:auto !important;object-fit:contain !important}
+
+@media (min-width:761px){
+  .char-pic{width:240px !important}
+  .char-pic img{max-height:400px !important}
+  .char-info{padding:18px 20px 20px 4px !important}
+}
+
+@media (orientation: portrait){
+  .sprite{bottom:26vh !important}
+  .sprite img{max-height:58vh !important;max-width:88vw !important}
+
+  .char-pic{
+    display:flex !important;align-items:flex-end !important;justify-content:center !important;
+    height:400px !important;max-height:400px !important;overflow:hidden !important;
+    padding:0 !important;
+  }
+  .char-pic img{
+    height:100% !important;width:auto !important;
+    max-height:400px !important;max-width:100% !important;
+    object-fit:contain !important;
+  }
+}
+
+@media (orientation: landscape) and (max-height:520px){
+  .sprite{height:auto !important}
+  .sprite img{max-height:76vh !important}
+  .char-pic{height:240px !important;max-height:240px !important}
+  .char-pic img{max-height:240px !important}
+}
+
+
+/* ==========================================================================
+   桌面鉴赏：flex 布局修正（2026-12-04 二次修正）
+   table-cell 方案下行高被压到 ~211px，全身立绘被 .char-card 的 overflow 裁掉下半截。
+   改用 flex：.char-pic 固定宽度、高度由图片撑开、图片底对齐。
+   ========================================================================== */
+@media (min-width:761px){
+  .char-card{
+    display:flex !important;
+    align-items:flex-end !important;
+    table-layout:auto !important;
+    padding:0 !important;
+  }
+  .char-pic{
+    display:flex !important;
+    flex:0 0 250px !important;
+    width:250px !important;
+    max-width:none !important;
+    max-height:none !important;
+    align-items:flex-end !important;
+    justify-content:center !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  .char-pic img{
+    display:block !important;
+    width:auto !important;
+    height:auto !important;
+    max-width:250px !important;
+    max-height:430px !important;
+    object-fit:contain !important;
+  }
+  .char-info{
+    display:block !important;
+    flex:1 1 auto !important;
+    min-width:0 !important;
+    padding:20px 22px 20px 20px !important;
+  }
+}

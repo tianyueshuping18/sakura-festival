@@ -1,0 +1,851 @@
+/* ==========================================================================
+   校园生活模拟 · 第五个筒   engine.js
+   单文件视觉小说引擎：文字 / 立绘 / 选项 / 好感 / 线索 / 存档 / 结局
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var STORY = window.STORY || {};
+  var CHARS = window.CHARS || {};
+  var ROAM  = window.ROAM  || {};
+
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+
+  /* ------------------------------------------------------------------ 设置 */
+  var DEF_SET = {
+    textSpeed: 'normal', autoDelay: 1700, skipUnread: false,
+    sakura: 'mid', shake: true, fontSize: 'normal',
+    voice: true, voiceVol: 0.9
+  };
+  var SET = loadJSON('gal_mm_settings', DEF_SET);
+  for (var k in DEF_SET) if (!(k in SET)) SET[k] = DEF_SET[k];
+
+  var META = loadJSON('gal_meta', { cg: [], endings: [], seen: {} });
+
+  function loadJSON(key, dflt) {
+    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : JSON.parse(JSON.stringify(dflt)); }
+    catch (e) { return JSON.parse(JSON.stringify(dflt)); }
+  }
+  function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+
+  /* ------------------------------------------------------------------ 状态 */
+  var S = null;
+  function freshState(gender) {
+    return {
+      gender: gender, name: gender === 'f' ? '悠' : '悠',
+      aff: { chinatsu: 0, mio: 0, yui: 0, chikage: 0 },
+      clues: [], flags: {}, route: null, cgCount: 0,
+      day: 0, slot: '', node: null, idx: 0,
+      visits: {}, log: []
+    };
+  }
+
+  /* ------------------------------------------------------------------ 舞台 */
+  var elStage = $('#stage'), elBgA = $('#bgA'), elBgB = $('#bgB');
+  var elSprites = $('#sprites'), elName = $('#nameplate'), elText = $('#dtext');
+  var elNext = $('#nextmark'), elChoices = $('#choices'), elDlg = $('#dialogue');
+  var elHudDay = $('#hudDay'), elHudSlot = $('#hudSlot');
+  var elAff = $('#affpop'), elTimecard = $('#timecard'), elOverlay = $('#overlay');
+  var elToast = $('#toast'), elPanel = $('#panel'), elPanelBody = $('#panelBody');
+
+  var bgFlip = false, activeBg = null;
+  var typing = null, typeFull = '', typeDone = false, waitingClick = false;
+  var busy = false, autoMode = false, skipMode = false;
+
+  /* ------------------------------------------------------------------ 背景 */
+  /* 屏幕方向：竖屏用 -p.jpg（9:16 专用构图），横屏用原图 */
+  function isPortraitView() {
+    try {
+      if (window.matchMedia) return window.matchMedia('(orientation: portrait)').matches;
+    } catch (e) {}
+    return window.innerHeight >= window.innerWidth;
+  }
+  function bgUrl(name) {
+    return 'assets/bg/' + name + (isPortraitView() ? '-p' : '') + '.jpg';
+  }
+
+
+  function setBg(name, instant) {
+    if (!name || name === activeBg) return;
+    activeBg = name;
+    var url = bgUrl(name);
+    var incoming = bgFlip ? elBgA : elBgB;
+    var outgoing = bgFlip ? elBgB : elBgA;
+    incoming.style.backgroundImage = 'url("' + url + '")';
+    elBgA.dataset.scene = name; elBgB.dataset.scene = name;
+    if (instant) {
+      incoming.style.transition = 'none';
+      incoming.classList.add('on');
+      outgoing.classList.remove('on');
+      void incoming.offsetWidth;
+      incoming.style.transition = '';
+    } else {
+      incoming.classList.add('on');
+      outgoing.classList.remove('on');
+    }
+    bgFlip = !bgFlip;
+  }
+
+  /* ------------------------------------------------------------------ 立绘 */
+  var spriteEls = {};
+  function spriteFor(who) {
+    if (spriteEls[who]) return spriteEls[who];
+    var d = document.createElement('div');
+    d.className = 'sprite';
+    d.setAttribute('data-pos', 'center');
+    var img = document.createElement('img');
+    img.src = 'assets/char/' + who + '.png';
+    img.alt = '';
+    img.onerror = function () { d.style.display = 'none'; };
+    d.appendChild(img);
+    elSprites.appendChild(d);
+    spriteEls[who] = d;
+    return d;
+  }
+  function castClear() {
+    for (var k in spriteEls) { spriteEls[k].classList.remove('on'); }
+  }
+  function castSet(list) {
+    for (var k in spriteEls) spriteEls[k].classList.remove('on');
+    if (!list) return;
+    for (var i = 0; i < list.length; i++) {
+      var e = spriteFor(list[i]);
+      e.style.display = '';
+      e.setAttribute('data-pos', list.length === 1 ? 'center' : (i === 0 ? 'left' : (i === list.length - 1 ? 'right' : 'center')));
+      (function (el) { setTimeout(function () { el.classList.add('on'); }, 30); })(e);
+    }
+  }
+  function focusChar(who, ex) {
+    for (var k in spriteEls) {
+      var e = spriteEls[k];
+      if (k === who) { e.classList.remove('dim'); e.classList.add('on'); }
+      else e.classList.add('dim');
+    }
+    if (who && spriteEls[who]) {
+      var el = spriteEls[who];
+      el.className = 'sprite on' + (ex ? ' ex-' + ex : '');
+      if (SET.shake && ex === 'surprise') {
+        el.classList.add('shake');
+        setTimeout(function () { el.classList.remove('shake'); }, 520);
+      }
+    }
+  }
+  function hideAll() {
+    for (var k in spriteEls) spriteEls[k].classList.remove('on', 'dim');
+  }
+
+  /* ------------------------------------------------------------------ 打字机 */
+  var SPEED = { slow: 46, normal: 26, fast: 13, instant: 0 };
+  var typeGen = 0, typeTimer = null;
+
+  function speedNow() {
+    var sp = SPEED[SET.textSpeed]; if (sp === undefined) sp = 26;
+    if (skipMode) sp = 0;
+    return sp;
+  }
+
+  function stopTyping() {
+    typeGen++;
+    if (typing) { clearInterval(typing); typing = null; }
+    if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
+  }
+
+  function typeText(str, cls) {
+    stopTyping();
+    var gen = typeGen;
+    elText.className = 'dtext' + (cls ? ' ' + cls : '');
+    elText.textContent = '';
+    elNext.classList.remove('on');
+    typeFull = str; typeDone = false;
+    var sp = speedNow();
+    if (sp === 0) { elText.textContent = str; typeDone = true; onTypeDone(); return; }
+    runTyping(str, 0, sp, gen);
+  }
+
+  function runTyping(str, from, sp, gen) {
+    var i = from;
+    typing = setInterval(function () {
+      if (gen !== typeGen) { clearInterval(typing); typing = null; return; }
+      if (i >= str.length) { clearInterval(typing); typing = null; typeDone = true; onTypeDone(); return; }
+      var ch = str.charAt(i);
+      elText.textContent += ch;
+      i++;
+      var extra = 0;
+      if (ch === '，' || ch === '、' || ch === ',') extra = 52;
+      else if (ch === '。' || ch === '！' || ch === '？' || ch === '…' || ch === '!' || ch === '?') extra = 125;
+      if (extra) {
+        clearInterval(typing); typing = null;
+        var at = i;
+        typeTimer = setTimeout(function () {
+          typeTimer = null;
+          if (gen !== typeGen) return;
+          runTyping(str, at, sp, gen);
+        }, extra);
+      }
+    }, sp);
+  }
+
+  function onTypeDone() {
+    elNext.classList.add('on');
+    waitingClick = true;
+    if (autoMode) {
+      clearTimeout(onTypeDone._t);
+      onTypeDone._t = setTimeout(function () { if (autoMode && waitingClick) advance(); }, SET.autoDelay + typeFull.length * 24);
+    }
+  }
+
+  function finishTyping() {
+    if (!typeDone) {
+      stopTyping();
+      elText.textContent = typeFull; typeDone = true; onTypeDone();
+      return true;
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------------------------ 说话 */
+  function say(who, ex, text) {
+    var ch = CHARS[who];
+    if (!ch) { narrate(text); return; }
+    elName.textContent = ch.name;
+    elName.style.setProperty('--nc', ch.color);
+    elName.classList.add('on');
+    focusChar(who, ex);
+    logPush(ch.name, text, who);
+    speakLine(who, text);
+    typeText(text, '');
+    waitingClick = false;
+  }
+  function narrate(text) {
+    elName.classList.remove('on');
+    logPush('', text, 'narr');
+    typeText(text, 'narr');
+    waitingClick = false;
+  }
+  function inner(text) {
+    elName.classList.remove('on');
+    logPush('', text, 'me');
+    typeText(text, 'inner');
+    waitingClick = false;
+  }
+  function logPush(name, text, who) {
+    if (!S) return;
+    S.log.push({ n: name, t: text, w: who });
+    if (S.log.length > 260) S.log.shift();
+  }
+
+  /* ------------------------------------------------------------------ 配音 */
+  /* 台词音频是提前用 edge-tts 生成好的，文件名 = FNV-1a(who|text)。
+     Python 与 JS 两侧用同一套哈希，缺文件就静默跳过，不影响文字。 */
+  function fnv1a(str) {
+    var h = 0x811c9dc5;
+    var bytes;
+    try { bytes = new TextEncoder().encode(str); }
+    catch (err) {
+      bytes = [];
+      for (var i = 0; i < str.length; i++) bytes.push(str.charCodeAt(i) & 0xff);
+    }
+    for (var j = 0; j < bytes.length; j++) {
+      h ^= bytes[j];
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    var hex = h.toString(16);
+    while (hex.length < 8) hex = '0' + hex;
+    return hex;
+  }
+
+  var curAudio = null;
+  function voiceUrl(who, text) {
+    return 'assets/voice/' + who + '/' + fnv1a(who + '|' + text) + '.mp3';
+  }
+  function stopVoice() {
+    if (curAudio) { try { curAudio.pause(); } catch (e2) {} curAudio = null; }
+  }
+  function speakLine(who, text) {
+    if (!SET.voice || skipMode) return;
+    try {
+      stopVoice();
+      var a = new Audio(voiceUrl(who, text));
+      a.volume = Math.max(0, Math.min(1, Number(SET.voiceVol)));
+      var pr = a.play();
+      if (pr && pr.catch) pr.catch(function () {});
+      curAudio = a;
+    } catch (e3) {}
+  }
+
+  /* ------------------------------------------------------------------ 好感 */
+  function affAdd(who, d) {
+    if (!S || !S.aff.hasOwnProperty(who)) return;
+    S.aff[who] = Math.max(-20, Math.min(100, S.aff[who] + d));
+    var ch = CHARS[who]; if (!ch) return;
+    var el = document.createElement('div');
+    el.className = 'affitem';
+    el.style.color = ch.color;
+    el.textContent = ch.name.replace(' ', '') + '　' + (d > 0 ? '♥ +' + d : '♡ ' + d);
+    elAff.appendChild(el);
+    setTimeout(function () { el.remove(); }, 2600);
+  }
+
+  /* ------------------------------------------------------------------ 流程 */
+  function runNode(id) {
+    var node = STORY[id];
+    if (!node) { console.warn('[story] missing node:', id); toast('剧情节点缺失：' + id); return; }
+    S.node = id; S.idx = 0;
+    if (node.bg) setBg(node.bg);
+    if (node.cast !== undefined) castSet(node.cast);
+    if (node.day !== undefined) { S.day = node.day; updateHud(); }
+    if (node.slot !== undefined) { S.slot = node.slot; updateHud(); }
+    if (node.onEnter) node.onEnter(S);
+    step();
+  }
+
+  function step() {
+    var node = STORY[S.node];
+    if (!node) return;
+    var steps = node.steps || [];
+    while (S.idx < steps.length) {
+      var st = steps[S.idx++];
+      var r = exec(st);
+      if (r === 'stop') return;
+    }
+    if (node.next) { runNode(node.next); return; }
+    if (node.end) { showEnding(node.end); return; }
+    console.warn('[story] node ran out:', S.node);
+  }
+
+  function exec(st) {
+    if (!st) return;
+    switch (st.t) {
+      case 'bg': setBg(st.bg); return;
+      case 'cast': castSet(st.list); return;
+      case 'enter': {
+        var e = spriteFor(st.who); e.style.display = '';
+        e.setAttribute('data-pos', st.pos || 'center');
+        setTimeout(function () { e.classList.add('on'); }, 20);
+        return;
+      }
+      case 'exit': if (spriteEls[st.who]) spriteEls[st.who].classList.remove('on'); return;
+      case 'hide': hideAll(); return;
+      case 'line': {
+        var text = pickGender(st);
+        if (st.who) say(st.who, st.ex, text); else narrate(text);
+        return 'stop';
+      }
+      case 'inner': inner(pickGender(st)); return 'stop';
+      case 'choice': openChoices(st); return 'stop';
+      case 'go': runNode(st.node); return 'stop';
+      case 'aff': affAdd(st.who, st.d); return;
+      case 'clue':
+        if (S.clues.indexOf(st.id) < 0) {
+          S.clues.push(st.id);
+          toast('获得线索　' + (st.name || st.id));
+        }
+        return;
+      case 'flag': S.flags[st.k] = st.v === undefined ? true : st.v; return;
+      case 'cg':
+        if (META.cg.indexOf(st.id) < 0) { META.cg.push(st.id); saveJSON('gal_meta', META); }
+        S.cgCount = (S.cgCount || 0) + 1;
+        return;
+      case 'time': timeCard(st.day, st.slot, function () { S.day = st.day; S.slot = st.slot; updateHud(); step(); }); return 'stop';
+      case 'wait': busy = true; setTimeout(function () { busy = false; step(); }, st.ms || 600); return 'stop';
+      case 'shake':
+        if (SET.shake && elStage) { elStage.classList.add('shk'); setTimeout(function () { elStage.classList.remove('shk'); }, 500); }
+        return;
+      case 'end': showEnding(st.id); return 'stop';
+      case 'achievement': toast(st.text || '达成'); return;
+      default: return;
+    }
+  }
+
+  function pickGender(st) {
+    if (st.M !== undefined || st.F !== undefined) {
+      return (S && S.gender === 'f') ? (st.F !== undefined ? st.F : st.M) : (st.M !== undefined ? st.M : st.F);
+    }
+    return st.text || '';
+  }
+
+  /* ------------------------------------------------------------------ 选项 */
+  function openChoices(st) {
+    waitingClick = false;
+    elNext.classList.remove('on');
+    elChoices.innerHTML = '';
+    var opts = (st.opts || []).filter(function (o) {
+      if (!o.cond) return true;
+      try { return o.cond(S); } catch (e) { return false; }
+    });
+    opts.forEach(function (o, i) {
+      var b = document.createElement('button');
+      b.className = 'choice' + (o.secret ? ' secret' : '');
+      b.innerHTML = '<span class="cl">' + '①②③④⑤'.charAt(i) + '</span>' + o.l;
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        elChoices.classList.remove('on');
+        elChoices.innerHTML = '';
+        applyEffect(o.eff);
+        logPush('▸ 选择', o.l, 'me');
+        if (o.go) runNode(o.go); else step();
+      });
+      elChoices.appendChild(b);
+    });
+    elChoices.classList.add('on');
+  }
+
+  function applyEffect(eff) {
+    if (!eff) return;
+    if (eff.aff) for (var k in eff.aff) affAdd(k, eff.aff[k]);
+    if (eff.clue) { if (S.clues.indexOf(eff.clue) < 0) { S.clues.push(eff.clue); toast('获得线索　' + (eff.clueName || eff.clue)); } }
+    if (eff.flag) for (var f in eff.flag) S.flags[f] = eff.flag[f];
+  }
+
+  /* ------------------------------------------------------------------ 推进 */
+  function advance() {
+    if (busy) return;
+    if (elChoices.classList.contains('on')) return;
+    if ($('#panel').classList.contains('on')) return;
+    if (finishTyping()) return;
+    if (!waitingClick) return;
+    waitingClick = false;
+    elNext.classList.remove('on');
+    step();
+  }
+
+  $('#stage').addEventListener('click', function () { advance(); });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === ' ' || ev.key === 'Enter') {
+      if (!$('#stage').classList.contains('show')) return;
+      ev.preventDefault(); advance();
+    }
+    if (ev.key === 'Escape') closePanel();
+  });
+
+  /* ------------------------------------------------------------------ HUD */
+  function updateHud() {
+    var d = S.day;
+    elHudDay.textContent = d <= 0 ? '序　章' : '第 ' + d + ' 天';
+    elHudSlot.textContent = S.slot || '';
+  }
+
+  /* ------------------------------------------------------------------ 时间转场 */
+  function timeCard(day, slot, cb) {
+    $('#tcDay').textContent = day === 0 ? '序章' : '第 ' + day + ' 天';
+    $('#tcSlot').textContent = slot || '';
+    elTimecard.classList.remove('out');
+    elTimecard.classList.add('on');
+    setTimeout(function () {
+      elTimecard.classList.add('out');
+      setTimeout(function () {
+        elTimecard.classList.remove('on', 'out');
+        if (cb) cb();
+      }, 620);
+    }, 1500);
+  }
+
+  /* ------------------------------------------------------------------ 结局 */
+  function showEnding(id) {
+    if (id === '@good') {
+      var r = (S && S.flags && S.flags.route) || 'normal';
+      var key = ((S && S.gender === 'f') ? 'f_' : 'm_') + r;
+      id = (window.ENDINGS && window.ENDINGS[key]) ? key : 'normal';
+    }
+    var e = (window.ENDINGS && window.ENDINGS[id]) || { title: id, line: '' };
+    if (META.endings.indexOf(id) < 0) { META.endings.push(id); saveJSON('gal_meta', META); }
+    var d = document.createElement('div');
+    d.className = 'endcard on';
+    d.innerHTML =
+      '<div class="end-kicker">ENDING</div>' +
+      '<div class="end-title">' + e.title + '</div>' +
+      '<div class="end-line">' + (e.line || '') + '</div>' +
+      '<div class="end-btns">' +
+      '<button class="mini-btn" data-x="title">回到标题</button>' +
+      '<button class="mini-btn" data-x="again">从头再来</button>' +
+      '</div>';
+    elStage.appendChild(d);
+    d.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-x]'); if (!b) return;
+      d.remove();
+      if (b.getAttribute('data-x') === 'title') backToTitle();
+      else { showScreen('gender'); }
+    });
+  }
+
+  /* ------------------------------------------------------------------ 屏幕 */
+  function showScreen(id) {
+    $$('.screen').forEach(function (s) { s.classList.remove('show'); });
+    var t = document.getElementById(id);
+    if (t) t.classList.add('show');
+    if (id === 'stage') { elDlg.classList.remove('hide'); }
+  }
+
+  function backToTitle() {
+    stopVoice();
+    clearInterval(typing); typing = null;
+    hideAll(); setBg(null); activeBg = null;
+    elChoices.classList.remove('on'); elChoices.innerHTML = '';
+    showScreen('title');
+  }
+
+  /* ------------------------------------------------------------------ 起始 */
+  function beginGame(gender) {
+    S = freshState(gender);
+    showScreen('stage');
+    elOverlay.classList.add('on');
+    setTimeout(function () {
+      elOverlay.classList.remove('on');
+      runNode('prologue');
+    }, 700);
+  }
+
+  /* ------------------------------------------------------------------ 存档 */
+  var SLOT_N = 6;
+  function slotKey(i) { return 'gal_save_' + i; }
+  function snapshot() {
+    return {
+      v: 1, at: Date.now(), S: S, node: S.node, idx: S.idx,
+      bg: activeBg,
+      day: S.day, slot: S.slot,
+      last: (S.log.length ? S.log[S.log.length - 1] : { n: '', t: '—' })
+    };
+  }
+  function doSave(i) {
+    if (!S) { toast('还没有开始游戏'); return; }
+    saveJSON(slotKey(i), snapshot());
+    toast('已存档　槽位 ' + (i + 1));
+    renderSlots(panelMode);
+  }
+  function doLoad(i) {
+    var d = loadJSON(slotKey(i), null);
+    if (!d) { toast('这个槽位是空的'); return; }
+    S = d.S;
+    showScreen('stage');
+    elOverlay.classList.add('on');
+    setTimeout(function () {
+      elOverlay.classList.remove('on');
+      activeBg = d.bg; setBg(d.bg, true);
+      runNodeFrom(d.node, d.idx);
+    }, 500);
+    closePanel();
+    toast('读取存档　槽位 ' + (i + 1));
+  }
+  function runNodeFrom(id, idx) {
+    var node = STORY[id];
+    if (!node) return;
+    S.node = id; S.idx = idx || 0;
+    if (node.bg) setBg(node.bg);
+    if (node.cast !== undefined) castSet(node.cast);
+    updateHud();
+    step();
+  }
+
+  /* ------------------------------------------------------------------ 面板 */
+  var panelMode = null;
+  function openPanel(title, html, mode) {
+    $('#panelTitle').textContent = title;
+    elPanelBody.innerHTML = html;
+    elPanel.classList.add('on');
+    panelMode = mode || null;
+  }
+  function closePanel() { elPanel.classList.remove('on'); panelMode = null; }
+
+  function renderSlots(mode) {
+    var h = '<div class="slots">';
+    for (var i = 0; i < SLOT_N; i++) {
+      var d = loadJSON(slotKey(i), null);
+      if (d) {
+        var bgimg = d.bg ? 'assets/bg/' + d.bg + '.jpg' : '';
+        var last = (d.last && d.last.t) ? d.last.t.slice(0, 30) : '—';
+        var dt = new Date(d.at);
+        h += '<div class="slot" data-slot="' + i + '">' +
+          '<div class="slot-thumb" style="background-image:url(\'' + bgimg + '\')">' +
+          '<div class="slot-tag">第 ' + d.day + ' 天　' + (d.slot || '') + '</div></div>' +
+          '<div class="slot-meta"><div class="slot-line1">' + esc(last) + '</div>' +
+          '<div class="slot-line2">' + dt.toLocaleString('zh-CN') + '　·　' + (d.S.gender === 'f' ? '女生' : '男生') + '</div></div></div>';
+      } else {
+        h += '<div class="slot empty" data-slot="' + i + '">' +
+          '<div class="slot-thumb">空　槽位 ' + (i + 1) + '</div>' +
+          '<div class="slot-meta"><div class="slot-line2">未使用</div></div></div>';
+      }
+    }
+    h += '</div>';
+    openPanel(mode === 'save' ? '存档' : '读档', h, mode);
+    $$('.slot').forEach(function (el) {
+      el.addEventListener('click', function () {
+        var i = parseInt(el.getAttribute('data-slot'), 10);
+        if (mode === 'save') doSave(i);
+        else doLoad(i);
+      });
+    });
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  /* 游戏内菜单 */
+  function openGameMenu() {
+    var h = '<div style="display:flex;flex-direction:column;gap:10px">';
+    [['log', '回　想'], ['settings', '设　置'], ['title', '回到标题']].forEach(function (x) {
+      h += '<button class="choice" style="width:100%;opacity:1;transform:none;animation:none;text-align:center" data-m="' + x[0] + '">' + x[1] + '</button>';
+    });
+    h += '</div>';
+    openPanel('菜单', h, 'menu');
+    $$('[data-m]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var m = b.getAttribute('data-m');
+        if (m === 'save') renderSlots('save');
+        if (m === 'load') renderSlots('load');
+        if (m === 'log') renderLog();
+        if (m === 'settings') renderSettings();
+        if (m === 'title') { closePanel(); backToTitle(); }
+      });
+    });
+  }
+
+  function renderLog() {
+    var h = '';
+    (S ? S.log : []).slice(-120).forEach(function (l) {
+      var cls = l.w === 'narr' ? 'logline narr' : (l.w === 'me' ? 'logline me' : 'logline');
+      h += '<div class="' + cls + '">' + (l.n ? '<b>' + esc(l.n) + '</b>' : '') + esc(l.t) + '</div>';
+    });
+    openPanel('回想', h || '<div style="color:#9a92b4">还没有记录</div>', 'log');
+  }
+
+  function renderSettings() {
+    var h = '';
+    function seg(key, label, sub, opts) {
+      var s = '<div class="setrow"><div class="setlabel">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="seg">';
+      opts.forEach(function (o) {
+        s += '<button data-k="' + key + '" data-v="' + o[0] + '" class="' + (SET[key] === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
+      });
+      return s + '</div></div>';
+    }
+    h += seg('textSpeed', '文字速度', '', [['slow', '慢'], ['normal', '普通'], ['fast', '快'], ['instant', '瞬间']]);
+    h += seg('autoDelay', '自动播放间隔', '', [[1100, '短'], [1700, '普通'], [2600, '长']]);
+    h += seg('voice', '角色配音', '提前用 AI 生成，第一次会有短暂加载', [[true, '开'], [false, '关']]);
+    h += seg('voiceVol', '配音音量', '', [[0.4, '小'], [0.9, '中'], [1, '大']]);
+    h += seg('sakura', '樱花粒子', '', [['off', '关'], ['low', '低'], ['mid', '中'], ['high', '高']]);
+    h += seg('shake', '画面震动', '', [[true, '开'], [false, '关']]);
+    h += '<div class="setrow"><div class="setlabel">清除全部存档<small>不可恢复</small></div>' +
+      '<div class="seg"><button class="danger" data-clear="1">清除</button></div></div>';
+    openPanel('设置', h, 'settings');
+    $$('[data-k]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
+        if (v === 'true') v = true; else if (v === 'false') v = false;
+        else if (!isNaN(Number(v))) v = Number(v);
+        SET[k] = v; saveJSON('gal_mm_settings', SET);
+        if (k === 'sakura') initSakura();
+        renderSettings();
+      });
+    });
+    var c = elPanelBody.querySelector('[data-clear]');
+    if (c) c.addEventListener('click', function () {
+      if (!confirm('确定清除全部 6 个存档？此操作不可恢复。')) return;
+      for (var i = 0; i < SLOT_N; i++) localStorage.removeItem(slotKey(i));
+      toast('存档已清除');
+    });
+  }
+
+  var CG_LIST = [
+    ['cg_meeting', '五个人的走廊', '第 2 天　海报投票'],
+    ['cg_night', '凌晨的委员会室', '第 3 天　通宵改方案'],
+    ['cg_rooftop', '天台', '第 4 天　一起看天空'],
+    ['cg_hero', '樱丘祭　最后一天', '开屏主视觉'],
+    ['cg_end', '五个筒', '真结局']
+  ];
+  var CHAR_ORDER = ['chinatsu', 'mio', 'yui', 'chikage'];
+  function renderGallery() {
+    var h = '<div class="char-grid">';
+    CHAR_ORDER.forEach(function (k) {
+      var c = CHARS[k]; if (!c) return;
+      h += '<div class="char-card">' +
+        '<div class="char-pic"><img src="assets/char/' + k + '.png" alt="' + c.name + '"></div>' +
+        '<div class="char-info">' +
+          '<div class="char-name" style="color:' + (c.color || '#fff') + '">' + c.name + '</div>' +
+          '<div class="char-kana">' + (c.kana || '') + '</div>' +
+          '<div class="char-role">' + (c.role || '') + '</div>' +
+          '<p class="char-line">' + (c.line || '') + '</p>' +
+          '<p class="char-desc">' + (c.desc || '') + '</p>' +
+          '<div class="char-secret"><b>秘密</b>' + (c.secret || '') + '</div>' +
+        '</div>' +
+      '</div>';
+    });
+    h += '</div>';
+
+    h += '<div class="gal-block"><div class="gal-h">CG 鉴赏　' + META.cg.length + ' / ' + CG_LIST.length + '</div><div class="gal-grid">';
+    CG_LIST.forEach(function (c) {
+      var got = META.cg.indexOf(c[0]) >= 0;
+      h += '<div class="gal-item"><div class="gal-img ' + (got ? '' : 'locked') + '" style="' +
+        (got ? "background-image:url('assets/menu-bg.jpg')" : '') + '">' + (got ? '' : '？') +
+        '</div><div class="gal-name">' + (got ? c[1] : '？？？') + '<small>' + c[2] + '</small></div></div>';
+    });
+    h += '</div></div>';
+
+    var ek = Object.keys(window.ENDINGS || {});
+    h += '<div class="gal-block"><div class="gal-h">结局收集　' + META.endings.length + ' / ' + ek.length + '</div>';
+    h += '<div class="seg" style="justify-content:flex-start">';
+    ek.forEach(function (k) {
+      var got = META.endings.indexOf(k) >= 0;
+      h += '<span class="mini-btn" style="' + (got ? 'color:#ffd9a8;border-color:rgba(255,214,140,.5)' : 'opacity:.42') + '">' +
+        (got ? window.ENDINGS[k].title : '？？？') + '</span>';
+    });
+    h += '</div></div>';
+
+    openPanel('人物　·　鉴赏', h, 'gallery');
+  }
+
+  /* ------------------------------------------------------------------ 樱花 */
+  var cv = document.getElementById('sakura'), cx = cv.getContext('2d');
+  var petals = [], raf = null, W = 0, H = 0, dpr = Math.min(devicePixelRatio || 1, 2);
+  var DEN = { off: 0, low: 18, mid: 40, high: 78 };
+  function initSakura() {
+    var n = DEN[SET.sakura] === undefined ? 40 : DEN[SET.sakura];
+    petals = [];
+    for (var i = 0; i < n; i++) petals.push(newPetal(true));
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    if (n > 0) loop();
+  }
+  function newPetal(init) {
+    return {
+      x: Math.random() * W,
+      y: init ? Math.random() * H : -20,
+      r: 3.2 + Math.random() * 5.4,
+      vy: 18 + Math.random() * 34,
+      vx: -14 + Math.random() * 28,
+      a: Math.random() * Math.PI * 2,
+      va: (-0.5 + Math.random()) * 0.02,
+      sw: Math.random() * Math.PI * 2,
+      o: 0.30 + Math.random() * 0.45
+    };
+  }
+  function resizeSakura() {
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function loop() {
+    raf = requestAnimationFrame(loop);
+    if (!petals.length) return;
+    cx.clearRect(0, 0, W, H);
+    for (var i = 0; i < petals.length; i++) {
+      var p = petals[i];
+      p.sw += 0.012;
+      p.x += p.vx * 0.016 + Math.sin(p.sw) * 0.5;
+      p.y += p.vy * 0.016;
+      p.a += p.va;
+      if (p.y > H + 24) { petals[i] = newPetal(false); continue; }
+      if (p.x < -30) p.x = W + 20;
+      if (p.x > W + 30) p.x = -20;
+      drawPetal(p);
+    }
+  }
+  function drawPetal(p) {
+    cx.save();
+    cx.translate(p.x, p.y);
+    cx.rotate(p.a);
+    cx.globalAlpha = p.o;
+    cx.beginPath();
+    var r = p.r;
+    cx.moveTo(0, -r);
+    cx.bezierCurveTo(r * 0.95, -r * 0.55, r * 0.7, r * 0.65, 0, r);
+    cx.bezierCurveTo(-r * 0.7, r * 0.65, -r * 0.95, -r * 0.55, 0, -r);
+    var g = cx.createLinearGradient(0, -r, 0, r);
+    g.addColorStop(0, '#ffe1ef');
+    g.addColorStop(1, '#f7a8c8');
+    cx.fillStyle = g;
+    cx.fill();
+    cx.restore();
+  }
+
+  /* ------------------------------------------------------------------ Toast */
+  var toastT = null;
+  function toast(msg) {
+    elToast.textContent = msg;
+    elToast.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { elToast.classList.remove('on'); }, 1900);
+  }
+
+  /* ------------------------------------------------------------------ 标题按钮 */
+  $$('#title [data-act]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var a = b.getAttribute('data-act');
+      if (a === 'start') {
+        var any = false;
+        for (var i = 0; i < SLOT_N; i++) if (localStorage.getItem(slotKey(i))) { any = true; break; }
+        if (any) {
+          showConfirm('已经有存档了。要开始新游戏吗？', '开始新的', '读取存档', function () { showScreen('gender'); }, function () { renderSlots('load'); });
+        } else showScreen('gender');
+      }
+      if (a === 'load') { toast('存档功能还没开放 —— 刷新页面就是新的一局'); return; }
+      if (a === 'settings') renderSettings();
+      if (a === 'gallery') renderGallery();
+      if (a === 'exit') doExit();
+    });
+  });
+
+  function showConfirm(msg, a1, a2, f1, f2) {
+    var h = '<div style="padding:6px 2px 2px"><div style="font-size:14px;line-height:1.8;color:#e9e1fa">' + esc(msg) + '</div>' +
+      '<div class="seg" style="justify-content:flex-end;margin-top:18px">' +
+      '<button data-z="1" style="padding:9px 22px">' + a1 + '</button>' +
+      '<button data-z="2" style="padding:9px 22px">' + a2 + '</button></div></div>';
+    openPanel('确认', h, 'confirm');
+    elPanelBody.querySelector('[data-z="1"]').addEventListener('click', function () { closePanel(); f1 && f1(); });
+    elPanelBody.querySelector('[data-z="2"]').addEventListener('click', function () { closePanel(); f2 && f2(); });
+  }
+
+  $$('#gender .gcard').forEach(function (b) {
+    b.addEventListener('click', function () { beginGame(b.getAttribute('data-g')); });
+  });
+  $$('#gender [data-act="back-title"]').forEach(function (b) {
+    b.addEventListener('click', function () { showScreen('title'); });
+  });
+
+  $('#btnMenu').addEventListener('click', function (ev) { ev.stopPropagation(); openGameMenu(); });
+  $('#panelClose').addEventListener('click', closePanel);
+  elPanel.addEventListener('click', function (ev) { if (ev.target === elPanel) closePanel(); });
+
+  function doExit() {
+    showConfirm('要离开樱丘吗？', '再见', '再玩一会', function () {
+      elOverlay.classList.add('on');
+      setTimeout(function () {
+        try { window.close(); } catch (e) {}
+        document.body.innerHTML =
+          '<div style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+          'gap:26px;background:#05040a;font-family:inherit;color:#cfc4e6">' +
+          '<div style="font-size:13px;letter-spacing:.5em;color:rgba(200,186,230,.5)">明天见。</div>' +
+          '<button onclick="location.reload()" style="padding:11px 34px;border-radius:999px;border:1px solid rgba(196,140,250,.5);' +
+          'background:rgba(140,70,210,.24);color:#f0e8ff;font-size:13px;letter-spacing:.2em;cursor:pointer">重新进入</button></div>';
+      }, 900);
+    }, function () {});
+  }
+
+  /* ------------------------------------------------------------------ 启动 */
+
+  /* 转屏后按新方向重新加载背景图 */
+  function reapplyBg() {
+    var keep = activeBg;
+    if (!keep) return;
+    activeBg = null;
+    setBg(keep, true);
+  }
+
+  window.addEventListener('resize', function () { resizeSakura(); reapplyBg(); });
+  window.addEventListener('orientationchange', function () { setTimeout(reapplyBg, 260); });
+  resizeSakura(); initSakura();
+  /* 截图用：?still=1 关掉所有过渡，避免无头浏览器抓到中间帧 */
+  if (/[?&]still=1/.test(location.search)) document.documentElement.classList.add('still');
+
+  /* 调试：URL 带 #gallery 直接打开鉴赏面板（截图/验收用） */
+  if (location.hash === '#gallery') setTimeout(renderGallery, 200);
+
+  /* 调试直达：URL 带 #n=<节点id> 直接从该节点开始（仅用于截图/排查，不碰存档） */
+  (function debugJump() {
+    var m = /[#&]n=([a-z0-9_]+)/i.exec(location.hash || '');
+    if (!m) return;
+    setTimeout(function () {
+      S = freshState('m');
+      showScreen('stage');
+      runNode(m[1]);
+    }, 150);
+  })();
+  console.log('%c 第五个筒 · engine ready ', 'background:#7c2fc9;color:#fff;padding:2px 6px');
+})();
