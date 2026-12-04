@@ -156,8 +156,9 @@
 
     var now = Date.now();
     var hadPrev = !!(prev && prev !== next);
-    /* 玩家推得比淡出还快（SKIP / 连点）→ 不能再等 560ms，否则整段快进一个立绘都不亮 */
-    var fastSwap = hadPrev && (now - lastSwapAt) < FADE_MS;
+    /* 玩家推得比淡出还快（SKIP / 连点）→ 不能再等 560ms，否则整段快进一个立绘都不亮。
+       SKIP 模式下干脆零延迟：立绘瞬间换，人不闪、也没有空窗。 */
+    var fastSwap = hadPrev && ((now - lastSwapAt) < FADE_MS || skipMode);
     var riseNow = !hadPrev || fastSwap;
 
     if (hadPrev) {
