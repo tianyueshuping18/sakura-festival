@@ -628,6 +628,75 @@
   }
   function closePanel() { elPanel.classList.remove('on'); panelMode = null; }
 
+  /* ---------------- 历史回廊 ---------------- */
+  function openLog() {
+    var arr = (S && S.log) ? S.log : [];
+    var h = '<div class="log-list">';
+    for (var i = Math.max(0, arr.length - 120); i < arr.length; i++) {
+      var e = arr[i];
+      var nm = e.n ? '<b>' + e.n + '</b>' : '';
+      h += '<div class="log-item' + (e.w === 'narr' ? ' narr' : (e.w === 'me' ? ' me' : '')) + '">' + nm + '<span>' + e.t + '</span></div>';
+    }
+    if (!arr.length) h += '<div class="log-item narr"><span>还没有记录。</span></div>';
+    h += '</div>';
+    openPanel('历史记录　·　' + arr.length + ' 条', h, 'log');
+    setTimeout(function () {
+      var lb = elPanelBody.querySelector('.log-list');
+      if (lb) lb.scrollTop = lb.scrollHeight;
+    }, 60);
+  }
+
+  /* ---------------- SKIP：瞬间显示 + 自动推进 ---------------- */
+  var skipTimer = null;
+  function setSkip(on) {
+    skipMode = !!on;
+    if (skipTimer) { clearTimeout(skipTimer); skipTimer = null; }
+    if (skipMode) {
+      (function loop() {
+        if (!skipMode) return;
+        if (elChoices.classList.contains('on')) { setSkip(false); syncTools(); return; }
+        if (waitingClick) advance();
+        skipTimer = setTimeout(loop, 110);
+      })();
+    }
+    syncTools();
+  }
+
+  /* ---------------- AUTO 开关 ---------------- */
+  function setAuto(on) {
+    autoMode = !!on;
+    if (autoMode && waitingClick) {
+      clearTimeout(onTypeDone._t);
+      onTypeDone._t = setTimeout(function () { if (autoMode && waitingClick) advance(); }, SET.autoDelay + 200);
+    }
+    syncTools();
+  }
+
+  function syncTools() {
+    var t = document.getElementById('dlgTools');
+    if (!t) return;
+    var a = t.querySelector('[data-tool="auto"]');
+    var s = t.querySelector('[data-tool="skip"]');
+    if (a) a.classList.toggle('on', autoMode);
+    if (s) s.classList.toggle('on', skipMode);
+  }
+
+  function bindTools() {
+    var t = document.getElementById('dlgTools');
+    if (!t) return;
+    t.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-tool]') : null;
+      if (!b) return;
+      ev.stopPropagation();
+      var k = b.getAttribute('data-tool');
+      if (k === 'auto') setAuto(!autoMode);
+      else if (k === 'skip') setSkip(!skipMode);
+      else if (k === 'log') openLog();
+      else if (k === 'save') { stopVoice(); (typeof openSavePanel === 'function') ? openSavePanel() : openPanel('存档', '<div class="log-item narr"><span>读档界面开发中</span></div>', 'save'); }
+      else if (k === 'menu') { stopVoice(); openGameMenu(); }
+    }, true);
+  }
+
   function renderSlots(mode) {
     var h = '<div class="slots">';
     for (var i = 0; i < SLOT_N; i++) {
@@ -925,8 +994,12 @@
     setTimeout(function () {
       S = freshState('m');
       showScreen('stage');
-      runNode(m[1]);
-    }, 150);
+      var ov = document.getElementById('overlay');
+      if (ov) ov.classList.remove('on');
+      setTimeout(function () { runNode(m[1]); }, 120);
+    }, 320);
   })();
-  console.log('%c 第五个筒 · engine ready ', 'background:#7c2fc9;color:#fff;padding:2px 6px');
+  bindTools();
+  syncTools();
+  console.log('%c 第五个筒 · engine ready ',  'background:#7c2fc9;color:#fff;padding:2px 6px');
 })();

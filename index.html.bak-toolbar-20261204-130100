@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+/* 自动版本检查：服务器上的 version.json 和本页版本不一致时，自动重载一次。
+   这样以后改版，用户永远只需打开同一个地址，不需要任何 ?v= 参数。 */
+window.__BUILD__ = '20261204e';
+(function(){
+  try{
+    fetch('version.json?_=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if (d && d.v && d.v !== window.__BUILD__) {
+          var key = 'dsh_ver_' + d.v;
+          if (!sessionStorage.getItem(key)) {
+            sessionStorage.setItem(key, '1');
+            location.replace(location.pathname + '?_r=' + Date.now());
+            return;
+          }
+        }
+        if (location.search.indexOf('_r=') >= 0) {
+          history.replaceState(null, '', location.pathname);
+        }
+      })
+      .catch(function(){});
+  }catch(e){}
+})();
+</script>
+
+<title>校园生活模拟 · 樱丘祭七日</title>
+<link rel="icon" href="assets/favicon.ico">
+<link rel="stylesheet" href="css/main.css?v=20261204e">
+<link rel="stylesheet" href="css/char.css?v=20261204e">
+</head>
+<body>
+
+<div id="title" class="screen show">
+  <div class="title-bg"><img src="assets/menu-bg.jpg" alt=""></div>
+  <div class="title-glow"></div>
+  <div class="title-vignette"></div>
+
+  <div class="title-main">
+    <div class="title-kicker">SAKURAGAOKA FESTIVAL</div>
+    <h1 class="title-jp">校园生活模拟</h1>
+    <div class="title-sub">樱丘祭　·　七日</div>
+  </div>
+
+  <nav class="title-nav">
+    <button class="btn" data-act="start"><span>开始游戏</span></button>
+    <button class="btn btn-soon" data-act="load"><span>读取存档</span></button>
+    <button class="btn" data-act="gallery"><span>鉴　赏</span></button>
+    <button class="btn" data-act="settings"><span>设　置</span></button>
+    <button class="btn btn-quit" data-act="exit"><span>退出游戏</span></button>
+  </nav>
+
+  <div class="title-foot"><span>v0.6　七日记　·　人物鉴赏　·　全语音（20261204e）</span></div>
+</div>
+
+<div id="gender" class="screen">
+  <div class="title-bg dim"><img src="assets/menu-bg.jpg" alt=""></div>
+  <div class="gender-wrap">
+    <div class="gender-head">你是谁？</div>
+    <div class="gender-note">这个选择会决定你听到什么，对话与结局也会跟着变。</div>
+    <div class="gender-cards">
+      <button class="gcard" data-g="m">
+        <div class="gcard-icon">♂</div>
+        <div class="gcard-title">男生</div>
+        <div class="gcard-desc">她们会背着你说话。</div>
+      </button>
+      <button class="gcard" data-g="f">
+        <div class="gcard-icon">♀</div>
+        <div class="gcard-title">女生</div>
+        <div class="gcard-desc">她们会当着你的面说话。</div>
+      </button>
+    </div>
+    <button class="mini-btn" data-act="back-title">← 返回</button>
+  </div>
+</div>
+
+<div id="stage" class="screen">
+  <div class="bg-layer" id="bgA"></div>
+  <div class="bg-layer" id="bgB"></div>
+  <div class="stage-shade"></div>
+
+  <canvas id="sakura"></canvas>
+
+  <div class="sprites" id="sprites"></div>
+
+  <div class="hud">
+    <div class="hud-left">
+      <div class="hud-day" id="hudDay">序章</div>
+      <div class="hud-slot" id="hudSlot"></div>
+    </div>
+    <div class="hud-right">
+      <button class="icon-btn" id="btnMenu" title="菜单">☰</button>
+    </div>
+  </div>
+
+  <div class="affpop" id="affpop"></div>
+
+  <div class="dialogue" id="dialogue">
+    <div class="nameplate" id="nameplate"></div>
+    <div class="dtext" id="dtext"></div>
+    <div class="nextmark" id="nextmark">▼</div>
+  </div>
+
+  <div class="choices" id="choices"></div>
+
+  <div class="timecard" id="timecard">
+    <div class="tc-inner">
+      <div class="tc-day" id="tcDay"></div>
+      <div class="tc-slot" id="tcSlot"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay"></div>
+</div>
+
+<div id="panel" class="panel">
+  <div class="panel-box">
+    <div class="panel-head"><span id="panelTitle">面板</span><button class="icon-btn" id="panelClose">✕</button></div>
+    <div class="panel-body" id="panelBody"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="js/story.js?v=20261204e"></script>
+<script src="js/engine.js?v=20261204e"></script>
+</body>
+</html>

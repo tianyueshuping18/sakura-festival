@@ -411,3 +411,55 @@
     max-height:52vh !important;
   }
 }
+
+
+/* ==========================================================================
+   对话框工具条 + 毛玻璃文本（2026-12-04）
+   真实 galgame 的对话框右下角都有一排 AUTO / SKIP / LOG / SAVE / CONFIG，
+   这里补上，并把文本框做成毛玻璃质感。
+   ========================================================================== */
+
+.dialogue{
+  background:linear-gradient(180deg,rgba(18,14,30,.72),rgba(10,8,18,.88)) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);
+  backdrop-filter:blur(14px) saturate(1.15);
+  border:1px solid rgba(255,255,255,.10) !important;
+  border-radius:16px !important;
+  box-shadow:0 18px 48px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.07) !important;
+}
+
+.dlg-tools{
+  position:absolute;right:14px;bottom:10px;
+  display:flex;gap:6px;pointer-events:auto;
+}
+.dtool{
+  font:600 10px/1 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  letter-spacing:.10em;
+  color:rgba(226,214,246,.72);
+  background:rgba(255,255,255,.055);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:999px;
+  padding:5px 9px;
+  cursor:pointer;
+  transition:.18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.dtool:hover{color:#fff;background:rgba(162,76,235,.28);border-color:rgba(190,130,250,.55)}
+.dtool.on{color:#fff;background:rgba(162,76,235,.62);border-color:rgba(210,160,255,.75);box-shadow:0 0 12px rgba(162,76,235,.55)}
+
+@media (orientation: portrait){
+  .dlg-tools{right:10px;bottom:8px;gap:5px}
+  .dtool{font-size:9.5px;padding:4px 8px}
+}
+
+/* 历史回廊 */
+.log-list{display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow-y:auto;padding-right:6px}
+.log-item{
+  font-size:13px;line-height:1.72;color:#efe7ff;
+  padding:8px 12px;border-radius:10px;
+  background:rgba(255,255,255,.045);
+  border-left:2px solid rgba(162,76,235,.45);
+}
+.log-item b{display:block;font-size:11px;letter-spacing:.12em;color:#c9a6ff;margin-bottom:4px}
+.log-item.narr{border-left-color:rgba(255,255,255,.18);color:rgba(214,206,238,.86);font-style:italic}
+.log-item.me{border-left-color:rgba(120,200,255,.45);color:rgba(200,232,255,.9)}
