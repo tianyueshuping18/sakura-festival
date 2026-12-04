@@ -106,29 +106,56 @@
   function castClear() {
     for (var k in spriteEls) { spriteEls[k].classList.remove('on'); }
   }
+  /* 站位表：按在场人数分配，保证没有两个人落在同一个位置 */
+  var POS_TABLE = {
+    1: ['center'],
+    2: ['left', 'right'],
+    3: ['left', 'center', 'right'],
+    4: ['left', 'c1', 'c2', 'right']
+  };
   function castSet(list) {
     for (var k in spriteEls) spriteEls[k].classList.remove('on');
-    if (!list) return;
+    if (!list) { elSprites.setAttribute('data-count', '0'); return; }
+    var pos = POS_TABLE[list.length] || ['left', 'c1', 'c2', 'right'];
+    elSprites.setAttribute('data-count', String(list.length));
     for (var i = 0; i < list.length; i++) {
       var e = spriteFor(list[i]);
       e.style.display = '';
-      e.setAttribute('data-pos', list.length === 1 ? 'center' : (i === 0 ? 'left' : (i === list.length - 1 ? 'right' : 'center')));
+      e.setAttribute('data-pos', pos[i] || 'center');
       (function (el) { setTimeout(function () { el.classList.add('on'); }, 30); })(e);
     }
   }
+  /* 说话者聚焦：单人场景别人直接退场（不再出现两个立绘叠在中间），
+     多人场景别人变暗 + 缩到侧后，形成前后层次。 */
   function focusChar(who, ex) {
+    if (!who || !spriteEls[who]) return;
+
+    var onList = [];
+    for (var k0 in spriteEls) {
+      if (spriteEls[k0].classList.contains('on')) onList.push(k0);
+    }
+    /* 手机竖屏：屏幕太窄，多人并排会挤成一团 —— 只保留说话者 */
+    var portrait = false;
+    try { portrait = window.matchMedia('(orientation: portrait)').matches; } catch (e0) {}
+    var solo = onList.length <= 1 || portrait;
+
     for (var k in spriteEls) {
       var e = spriteEls[k];
-      if (k === who) { e.classList.remove('dim'); e.classList.add('on'); }
-      else e.classList.add('dim');
-    }
-    if (who && spriteEls[who]) {
-      var el = spriteEls[who];
-      el.className = 'sprite on' + (ex ? ' ex-' + ex : '');
-      if (SET.shake && ex === 'surprise') {
-        el.classList.add('shake');
-        setTimeout(function () { el.classList.remove('shake'); }, 520);
+      if (k === who) continue;
+      if (!e.classList.contains('on')) { e.classList.remove('dim'); continue; }
+      if (solo) {
+        e.classList.remove('on', 'dim');          // 单人 / 竖屏：退场
+      } else {
+        e.classList.add('dim');                    // 多人横屏：退到旁边变暗
       }
+    }
+
+    var el = spriteEls[who];
+    el.className = 'sprite on' + (ex ? ' ex-' + ex : '');
+    if (solo) el.setAttribute('data-pos', 'center');
+    if (SET.shake && ex === 'surprise') {
+      el.classList.add('shake');
+      setTimeout(function () { el.classList.remove('shake'); }, 520);
     }
   }
   function hideAll() {
