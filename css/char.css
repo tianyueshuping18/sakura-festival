@@ -462,3 +462,64 @@
 .log-item b{display:block;font-size:11px;letter-spacing:.12em;color:#c9a6ff;margin-bottom:4px}
 .log-item.narr{border-left-color:rgba(255,255,255,.18);color:rgba(214,206,238,.86);font-style:italic}
 .log-item.me{border-left-color:rgba(120,200,255,.45);color:rgba(200,232,255,.9)}
+
+
+/* ==========================================================================
+   立绘质感三修（2026-12-04）
+   实测对照真实网页版 galgame：用户的立绘是「正脸半身硬切」，胸口一条笔直线，
+   而且浮在背景上。这里不动素材，只改渲染。
+   ========================================================================== */
+
+/* --- 1. 双 mask 求交：边缘径向柔化 + 底部纵向淡出 --- */
+.sprite{
+  -webkit-mask-image:
+    radial-gradient(ellipse 78% 82% at 50% 42%, #000 62%, rgba(0,0,0,.55) 82%, transparent 100%),
+    linear-gradient(180deg, #000 0%, #000 84%, rgba(0,0,0,.55) 93%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(ellipse 78% 82% at 50% 42%, #000 62%, rgba(0,0,0,.55) 82%, transparent 100%),
+    linear-gradient(180deg, #000 0%, #000 84%, rgba(0,0,0,.55) 93%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* --- 2. 接触阴影：脚下压一层柔和暗影，立绘才「落地」 --- */
+.sprite::after{
+  content:"" !important;
+  position:absolute !important;
+  left:-10% !important; right:-10% !important; bottom:-1% !important;
+  height:30% !important;
+  background:
+    radial-gradient(ellipse 46% 42% at 50% 96%, rgba(0,0,0,.62), rgba(0,0,0,.28) 46%, transparent 74%),
+    linear-gradient(180deg, transparent 0%, rgba(6,5,12,.66) 52%, rgba(6,5,12,.94) 100%) !important;
+  pointer-events:none !important;
+  z-index:2 !important;
+}
+
+/* --- 3. 情绪呼吸差异：不同 ex 用不同的呼吸节奏，读起来像在演 --- */
+.sprite.ex-happy img{ animation-duration:galBreathHappy 4.6s !important; }
+.sprite.ex-smile img{ animation-duration:galBreathHappy 5.0s !important; }
+.sprite.ex-sad img{ animation-duration:galBreathSad 7.4s !important; }
+.sprite.ex-serious img{ animation-duration:galBreathSad 6.6s !important; }
+.sprite.ex-surprise img{ animation-duration:galBreathShock 2.6s !important; }
+.sprite.ex-shy img{ animation-duration:galBreathSad 6.0s !important; }
+
+@keyframes galBreathHappy{
+  0%,100%{ transform:scale(1) translateY(0); }
+  50%    { transform:scale(1.010) translateY(-3.5px); }
+}
+@keyframes galBreathSad{
+  0%,100%{ transform:scale(1) translateY(1px); }
+  50%    { transform:scale(1.003) translateY(2.5px); }
+}
+@keyframes galBreathShock{
+  0%     { transform:scale(1) translateY(0); }
+  22%    { transform:scale(1.014) translateY(-6px); }
+  70%    { transform:scale(1.002) translateY(-1px); }
+  100%   { transform:scale(1) translateY(0); }
+}
+
+/* --- 4. 说话者前压半档：让"谁在说"变成体感，不只是变亮 --- */
+.sprite.on:not(.dim){ transform:translateY(-2px) !important; }
+.sprite[data-pos="center"].on:not(.dim){ transform:translateX(-50%) translateY(-2px) !important; }
+.sprite[data-pos="c1"].on:not(.dim),
+.sprite[data-pos="c2"].on:not(.dim){ transform:translateX(-50%) translateY(-2px) !important; }

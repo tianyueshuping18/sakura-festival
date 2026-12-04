@@ -1,0 +1,464 @@
+/* ==========================================================================
+   char.css —— 人物图鉴专用样式（独立文件，加载在 main.css 之后）
+   2026-12-03：之前把图鉴样式追加进 main.css，被里面的旧规则层层覆盖，
+   竖屏下文字一直溢出。这里从零写一遍，全部用最朴素的块布局，尺寸只用 % 和 px。
+   ========================================================================== */
+
+.char-grid{display:block;width:100%;margin:0}
+
+.char-card{
+  display:block;
+  width:100%;
+  box-sizing:border-box;
+  margin:0 0 14px 0;
+  padding:0;
+  background:linear-gradient(180deg,rgba(30,22,46,.92),rgba(18,13,30,.96));
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:14px;
+  overflow:hidden;
+}
+
+.char-pic{
+  display:block;
+  width:100%;
+  box-sizing:border-box;
+  padding:10px 0 0 0;
+  max-height:220px;
+  overflow:hidden;
+  text-align:center;
+  background:radial-gradient(120% 90% at 50% 15%,rgba(162,76,235,.30),rgba(12,8,20,.92) 72%);
+}
+.char-pic img{
+  display:inline-block;
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height:200px;
+}
+
+.char-info{
+  display:block;
+  width:100%;
+  box-sizing:border-box;
+  padding:14px 16px 16px 16px;
+  text-align:left;
+}
+
+.char-name{font-size:17px;font-weight:700;letter-spacing:.10em;line-height:1.35}
+.char-kana{font-size:10.5px;color:rgba(200,188,228,.52);letter-spacing:.14em;margin-top:2px}
+
+.char-role{
+  display:inline-block;
+  margin-top:9px;
+  font-size:11px;
+  letter-spacing:.10em;
+  color:#e6d8ff;
+  background:rgba(162,76,235,.22);
+  border:1px solid rgba(162,76,235,.42);
+  border-radius:999px;
+  padding:3px 11px;
+}
+
+.char-line{
+  margin:11px 0 0 0;
+  font-size:13px;
+  line-height:1.66;
+  color:#f0e8ff;
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+
+.char-desc{
+  margin:7px 0 0 0;
+  font-size:12px;
+  line-height:1.8;
+  color:rgba(206,196,232,.80);
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+
+.char-secret{
+  margin:11px 0 0 0;
+  font-size:11.5px;
+  line-height:1.72;
+  color:#ffd9a8;
+  background:rgba(255,190,90,.09);
+  border-left:2px solid rgba(255,190,90,.5);
+  border-radius:0 8px 8px 0;
+  padding:8px 10px;
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+.char-secret b{
+  display:inline-block;margin-right:7px;font-size:10px;letter-spacing:.16em;
+  color:#ffb84d;opacity:.92;
+}
+
+.gal-block{margin-top:20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.gal-h{font-size:12.5px;letter-spacing:.12em;color:#c9a6ff;margin-bottom:11px}
+
+/* 桌面：图在左、字在右 */
+@media (min-width:761px){
+  .char-card{display:table;table-layout:fixed;width:100%}
+  .char-pic,.char-info{display:table-cell;vertical-align:bottom}
+  .char-pic{width:180px;max-height:none;padding:10px 0}
+  .char-pic img{max-height:230px}
+  .char-info{vertical-align:top;padding:16px 18px 18px 0}
+}
+
+/* 竖屏：右侧留足安全区，避免容器算法误差把文字裁掉 */
+@media (orientation: portrait){
+  .char-info{padding:14px 46px 16px 16px}
+  .char-desc,.char-secret,.char-line{max-width:100%}
+  .panel-body{padding-right:18px}
+}
+
+
+/* ==========================================================================
+   全身立绘适配（2026-12-04）
+   立绘从 1000x1000 头像裁切换成 1620x2118 官方全身立绘（同一部 galgame，画风统一）。
+   全身图比例 0.765，按原来的「高=60vh / 鉴赏 184~230px」会显得又瘦又小，这里整体放大：
+     - 游戏内：按屏高撑到 86vh，竖屏 56vh 并抬到对话框上方
+     - 鉴赏：桌面 380px 高、竖屏 380px 容器高度，用 object-fit: contain 保证全身完整
+   ========================================================================== */
+
+/* ---- 游戏内立绘 ---- */
+.sprite{height:clamp(340px,86vh,900px) !important}
+.sprite img{max-height:86vh !important;object-fit:contain !important}
+
+/* ---- 鉴赏页立绘 ---- */
+.char-pic{max-height:none !important;padding-top:0 !important}
+.char-pic img{max-height:380px !important;max-width:100% !important;width:auto !important;height:auto !important;object-fit:contain !important}
+
+@media (min-width:761px){
+  .char-pic{width:240px !important}
+  .char-pic img{max-height:400px !important}
+  .char-info{padding:18px 20px 20px 4px !important}
+}
+
+@media (orientation: portrait){
+  .sprite{bottom:26vh !important}
+  .sprite img{max-height:58vh !important;max-width:88vw !important}
+
+  .char-pic{
+    display:flex !important;align-items:flex-end !important;justify-content:center !important;
+    height:400px !important;max-height:400px !important;overflow:hidden !important;
+    padding:0 !important;
+  }
+  .char-pic img{
+    height:100% !important;width:auto !important;
+    max-height:400px !important;max-width:100% !important;
+    object-fit:contain !important;
+  }
+}
+
+@media (orientation: landscape) and (max-height:520px){
+  .sprite{height:auto !important}
+  .sprite img{max-height:76vh !important}
+  .char-pic{height:240px !important;max-height:240px !important}
+  .char-pic img{max-height:240px !important}
+}
+
+
+/* ==========================================================================
+   桌面鉴赏：flex 布局修正（2026-12-04 二次修正）
+   table-cell 方案下行高被压到 ~211px，全身立绘被 .char-card 的 overflow 裁掉下半截。
+   改用 flex：.char-pic 固定宽度、高度由图片撑开、图片底对齐。
+   ========================================================================== */
+@media (min-width:761px){
+  .char-card{
+    display:flex !important;
+    align-items:flex-end !important;
+    table-layout:auto !important;
+    padding:0 !important;
+  }
+  .char-pic{
+    display:flex !important;
+    flex:0 0 250px !important;
+    width:250px !important;
+    max-width:none !important;
+    max-height:none !important;
+    align-items:flex-end !important;
+    justify-content:center !important;
+    padding:0 !important;
+    overflow:visible !important;
+  }
+  .char-pic img{
+    display:block !important;
+    width:auto !important;
+    height:auto !important;
+    max-width:250px !important;
+    max-height:430px !important;
+    object-fit:contain !important;
+  }
+  .char-info{
+    display:block !important;
+    flex:1 1 auto !important;
+    min-width:0 !important;
+    padding:20px 22px 20px 20px !important;
+  }
+}
+
+
+/* ==========================================================================
+   游戏内全身立绘修正（2026-12-04 三次修正）
+   上一版 .sprite{height:86vh} + img{height:100%} → 容器顶部跑到屏幕外，只剩腿。
+   现在容器高度交给图片（height:auto），靠 bottom 定位，立绘整个人都在画面里。
+   ========================================================================== */
+
+/* ---- 桌面 / 横屏 ---- */
+.sprite{
+  height:auto !important;
+  display:flex !important;
+  align-items:flex-end !important;
+  justify-content:center !important;
+}
+.sprite img{
+  height:auto !important;
+  width:auto !important;
+  max-height:78vh !important;
+  max-width:46vw !important;
+  object-fit:contain !important;
+  display:block !important;
+}
+
+/* ---- 竖屏 ---- */
+@media (orientation: portrait){
+  .sprite{
+    bottom:24vh !important;
+    height:auto !important;
+    max-height:56vh !important;
+  }
+  .sprite img{
+    height:auto !important;
+    width:auto !important;
+    max-height:52vh !important;
+    max-width:88vw !important;
+    object-fit:contain !important;
+    display:block !important;
+  }
+}
+
+/* ---- 矮横屏 ---- */
+@media (orientation: landscape) and (max-height:520px){
+  .sprite img{max-height:70vh !important;max-width:40vw !important}
+}
+
+
+/* ==========================================================================
+   游戏内全身立绘修正 v2（2026-12-04 四次修正）
+   flex 容器里 .sprite img{width:auto} 会塌成 0 宽（absolute + 内容宽度循环依赖）。
+   改回块级布局：.sprite 是 absolute，宽度 shrink-to-fit，图片按自身比例撑开。
+   ========================================================================== */
+
+.sprite{
+  display:block !important;
+  height:auto !important;
+  width:auto !important;
+  max-width:96vw !important;
+  transform-origin:bottom center !important;
+}
+.sprite img{
+  display:block !important;
+  width:auto !important;
+  height:auto !important;
+  max-height:78vh !important;
+  max-width:46vw !important;
+  object-fit:contain !important;
+}
+
+@media (orientation: portrait){
+  .sprite{
+    bottom:24vh !important;
+    display:block !important;
+    height:auto !important;
+    width:auto !important;
+    max-width:94vw !important;
+  }
+  .sprite img{
+    display:block !important;
+    height:auto !important;
+    width:auto !important;
+    max-height:52vh !important;
+    max-width:92vw !important;
+  }
+  /* center 定位时 transform 里已经有 translateX(-50%)，别被上面覆盖 */
+  .sprite[data-pos="center"]{left:50% !important;right:auto !important}
+  .sprite[data-pos="center"].on{transform:translateX(-50%) translateY(0) scale(1) !important}
+  .sprite[data-pos="center"].dim{transform:translateX(-50%) translateY(6px) scale(.985) !important}
+}
+
+@media (orientation: landscape) and (max-height:520px){
+  .sprite img{max-height:70vh !important;max-width:40vw !important}
+}
+
+
+/* ==========================================================================
+   立绘层次与生命感（2026-12-04）
+   修：非说话者原来只加 dim 不移除 on，两个人会叠在正中间；现在单人场景直接退场，
+       多人场景变暗缩小退到侧边。
+   加：呼吸微动 + 说话者轻微上浮，让画面不像贴图。
+   ========================================================================== */
+
+/* 非说话者：明确退到后面 */
+.sprite.dim{
+  opacity:.58 !important;
+  filter:brightness(.52) saturate(.55) blur(1.2px) !important;
+  transform:translateY(10px) scale(.93) !important;
+  z-index:1 !important;
+}
+.sprite.on{z-index:3 !important}
+
+/* 呼吸微动（不打断 data-pos 的位移，作用在 img 上） */
+@keyframes galBreath{
+  0%,100%{ transform:scale(1) translateY(0); }
+  50%    { transform:scale(1.006) translateY(-2px); }
+}
+.sprite.on img{
+  animation:galBreath 5.6s ease-in-out infinite;
+  transform-origin:bottom center;
+}
+
+/* 说话者轻微前压 */
+.sprite.on:not(.dim) img{
+  filter:drop-shadow(0 22px 54px rgba(0,0,0,.66)) brightness(1.02);
+}
+
+@media (prefers-reduced-motion: reduce){
+  .sprite.on img{animation:none !important}
+}
+
+
+/* ==========================================================================
+   演出增强 · 第一批（2026-12-04）
+   目的：让静态背景和立绘不是「一张贴图」，而是有镜头感的画面。
+   ========================================================================== */
+
+/* --- 1. 背景 Ken Burns：26 秒极缓慢推近 + 轻微位移，切换时重来 --- */
+@keyframes galKenBurns{
+  0%   { transform:scale(1.00) translate3d(0,0,0); }
+  100% { transform:scale(1.075) translate3d(-1.2%,-1.0%,0); }
+}
+.bg-layer.on{
+  animation:galKenBurns 26s ease-in-out infinite alternate;
+  will-change:transform;
+}
+@media (prefers-reduced-motion: reduce){
+  .bg-layer.on{animation:none !important}
+}
+
+/* --- 2. 立绘入场：从侧下轻轻滑入（.sprite 的 transform 已被 data-pos 占用，
+       所以动 img 自己） --- */
+@keyframes galSpriteIn{
+  0%   { opacity:0; transform:translateY(22px) scale(.965); }
+  100% { opacity:1; transform:translateY(0) scale(1); }
+}
+.sprite.on img{
+  animation:galSpriteIn .52s var(--ease, cubic-bezier(.22,.8,.3,1)) both,
+             galBreath 5.6s ease-in-out .52s infinite;
+}
+
+/* --- 3. 对话框：新一句出现时轻微上浮 --- */
+@keyframes galDlgIn{
+  0%   { opacity:.55; transform:translateY(6px); }
+  100% { opacity:1; transform:translateY(0); }
+}
+.dialogue.newline{ animation:galDlgIn .26s ease-out both; }
+
+/* --- 4. 时段色温：引擎在 stage 上写 data-tod="day|dusk|night" --- */
+.stage-shade{ transition:background 1.2s ease; }
+#stage[data-tod="day"] .stage-shade{
+  background:linear-gradient(180deg,rgba(255,246,224,.06),rgba(6,5,12,.34));
+}
+#stage[data-tod="dusk"] .stage-shade{
+  background:linear-gradient(180deg,rgba(255,168,96,.16),rgba(28,12,30,.52));
+}
+#stage[data-tod="night"] .stage-shade{
+  background:linear-gradient(180deg,rgba(70,96,180,.20),rgba(4,6,20,.62));
+}
+#stage[data-tod="dusk"] .bg-layer{ filter:saturate(1.06) hue-rotate(-8deg) brightness(.94); }
+#stage[data-tod="night"] .bg-layer{ filter:saturate(.82) brightness(.72) hue-rotate(6deg); }
+
+
+/* ==========================================================================
+   多人站位（2026-12-04）
+   原来 4 人同场时 i=1 和 i=2 都落在 center，两个立绘完全重叠。
+   现在按人数分配 left / c1 / c2 / right，并按人数缩小立绘。
+   ========================================================================== */
+
+.sprite[data-pos="c1"]{left:34%;transform:translateX(-50%) translateY(28px) scale(.985)}
+.sprite[data-pos="c1"].on{transform:translateX(-50%) translateY(0) scale(1)}
+.sprite[data-pos="c1"].dim{transform:translateX(-50%) translateY(10px) scale(.93)}
+.sprite[data-pos="c2"]{left:66%;transform:translateX(-50%) translateY(28px) scale(.985)}
+.sprite[data-pos="c2"].on{transform:translateX(-50%) translateY(0) scale(1)}
+.sprite[data-pos="c2"].dim{transform:translateX(-50%) translateY(10px) scale(.93)}
+
+/* 按在场人数收窄立绘（桌面） */
+.sprites[data-count="2"] .sprite img{max-width:38vw !important;max-height:70vh !important}
+.sprites[data-count="3"] .sprite img{max-width:29vw !important;max-height:64vh !important}
+.sprites[data-count="4"] .sprite img{max-width:23vw !important;max-height:60vh !important}
+.sprites[data-count="2"] .sprite[data-pos="left"]{left:26%}
+.sprites[data-count="2"] .sprite[data-pos="right"]{right:26%}
+
+/* 竖屏：只显示说话者，位置永远居中，尺寸始终按单人算（不要被桌面的人数控窄） */
+@media (orientation: portrait){
+  .sprites[data-count="2"] .sprite img,
+  .sprites[data-count="3"] .sprite img,
+  .sprites[data-count="4"] .sprite img,
+  .sprites[data-count] .sprite img{
+    max-width:88vw !important;
+    max-height:52vh !important;
+  }
+}
+
+
+/* ==========================================================================
+   对话框工具条 + 毛玻璃文本（2026-12-04）
+   真实 galgame 的对话框右下角都有一排 AUTO / SKIP / LOG / SAVE / CONFIG，
+   这里补上，并把文本框做成毛玻璃质感。
+   ========================================================================== */
+
+.dialogue{
+  background:linear-gradient(180deg,rgba(18,14,30,.72),rgba(10,8,18,.88)) !important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);
+  backdrop-filter:blur(14px) saturate(1.15);
+  border:1px solid rgba(255,255,255,.10) !important;
+  border-radius:16px !important;
+  box-shadow:0 18px 48px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.07) !important;
+}
+
+.dlg-tools{
+  position:absolute;right:14px;bottom:10px;
+  display:flex;gap:6px;pointer-events:auto;
+}
+.dtool{
+  font:600 10px/1 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  letter-spacing:.10em;
+  color:rgba(226,214,246,.72);
+  background:rgba(255,255,255,.055);
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:999px;
+  padding:5px 9px;
+  cursor:pointer;
+  transition:.18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.dtool:hover{color:#fff;background:rgba(162,76,235,.28);border-color:rgba(190,130,250,.55)}
+.dtool.on{color:#fff;background:rgba(162,76,235,.62);border-color:rgba(210,160,255,.75);box-shadow:0 0 12px rgba(162,76,235,.55)}
+
+@media (orientation: portrait){
+  .dlg-tools{right:10px;bottom:8px;gap:5px}
+  .dtool{font-size:9.5px;padding:4px 8px}
+}
+
+/* 历史回廊 */
+.log-list{display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow-y:auto;padding-right:6px}
+.log-item{
+  font-size:13px;line-height:1.72;color:#efe7ff;
+  padding:8px 12px;border-radius:10px;
+  background:rgba(255,255,255,.045);
+  border-left:2px solid rgba(162,76,235,.45);
+}
+.log-item b{display:block;font-size:11px;letter-spacing:.12em;color:#c9a6ff;margin-bottom:4px}
+.log-item.narr{border-left-color:rgba(255,255,255,.18);color:rgba(214,206,238,.86);font-style:italic}
+.log-item.me{border-left-color:rgba(120,200,255,.45);color:rgba(200,232,255,.9)}
