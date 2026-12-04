@@ -106,7 +106,8 @@
     return d;
   }
   function castClear() {
-    for (var k in spriteEls) { spriteEls[k].classList.remove('on'); }
+    var t = Date.now();
+    for (var k in spriteEls) { spriteEls[k].classList.remove('on'); spriteEls[k]._offAt = t; }
   }
   /* 站位表：按在场人数分配，保证没有两个人落在同一个位置 */
   var POS_TABLE = {
@@ -115,77 +116,129 @@
     3: ['left', 'center', 'right'],
     4: ['left', 'c1', 'c2', 'right']
   };
+
+  /* ---------------- 单人舞台 ----------------
+     铁律：画面上任何时候只有一个人。
+     有人要进来 → 旧的先淡出，新的再淡入，绝不叠在一起。
+     （以前按人数排 left/center/right，窄屏会挤成一坨，已废弃。） */
+  var curSprite = null;
+  /* 淡出时长必须 ≥ CSS 里 .sprite 的 opacity 过渡（main.css: .55s）。
+     以前写 280ms：旧立绘还半透明时新立绘就亮了，视觉上就是两个人叠在一起。
+     另外玩家推得比这还快（SKIP / 连点）时不能再等 —— 旧的立刻消失，新的立刻亮，
+     否则整段快进会一路空窗，一个立绘都看不见。 */
+  var FADE_MS = 560;
+  var lastSwapAt = 0;
+
+  function stageSolo(who, ex) {
+    /* cast / focus 路径也要能把元素建出来：以前只有 enter 分支调 spriteFor()，
+       结果节点里写 cast:[...] 的角色永远没有 DOM，整场戏一个立绘都不亮。 */
+    if (who && !spriteEls[who]) spriteFor(who);
+    if (who && !spriteEls[who]) return;
+    var prevId = curSprite;
+
+    /* 同一个人继续说：只换表情，不动位置，避免每句都闪一下 */
+    if (who && who === prevId && spriteEls[who].classList.contains('on')) {
+      if (ex) {
+        var elS = spriteEls[who];
+        elS.className = 'sprite on ex-' + ex;
+        elS.setAttribute('data-pos', 'center');
+        if (SET.shake && ex === 'surprise') {
+          elS.classList.add('shake');
+          setTimeout(function () { elS.classList.remove('shake'); }, 520);
+        }
+      }
+      return;
+    }
+
+    var prev = prevId ? spriteEls[prevId] : null;
+    var next = who ? spriteEls[who] : null;
+    curSprite = who || null;
+
+    var now = Date.now();
+    var hadPrev = !!(prev && prev !== next);
+    /* 玩家推得比淡出还快（SKIP / 连点）→ 不能再等 560ms，否则整段快进一个立绘都不亮 */
+    var fastSwap = hadPrev && (now - lastSwapAt) < FADE_MS;
+    var riseNow = !hadPrev || fastSwap;
+
+    if (hadPrev) {
+      prev.classList.remove('on', 'dim', 'lit');
+      prev._offAt = now;
+      lastSwapAt = now;
+    }
+    if (!next) return;
+
+    next.style.display = '';
+    next.className = 'sprite' + (ex ? ' ex-' + ex : '');
+    next.setAttribute('data-pos', 'center');
+    elSprites.setAttribute('data-count', '1');
+
+    var rise = function () {
+      if (curSprite !== who) return;
+      next.style.transition = '';
+      next.classList.add('on');
+      if (SET.shake && ex === 'surprise') {
+        next.classList.add('shake');
+        setTimeout(function () { next.classList.remove('shake'); }, 520);
+      }
+    };
+
+    if (riseNow) {
+      /* 新的要立刻亮：先把所有还在淡出里的残留瞬间归零，否则画面上会剩 2~3 个半透明人影 */
+      for (var kk in spriteEls) {
+        var eK = spriteEls[kk];
+        if (eK === next) continue;
+        var fading = eK._offAt && (now - eK._offAt) < FADE_MS + 120;
+        if (eK.classList.contains('on') || fading) killSprite(eK);
+      }
+      rise();
+    } else {
+      /* 有人在台上 → 等旧的完全淡出，再让新的起来（fade out → fade in） */
+      setTimeout(rise, FADE_MS);
+    }
+  }
+
+  /* 立刻把一张立绘清空（跳过 550ms 过渡），用于快进/连续换人。
+     千万不要在这里 `void offsetWidth` 强制同步布局 —— 软件渲染下每次重排要几百毫秒，
+     连换几个人就把主线程压死，CSS 过渡会被冻结在半透明状态（实测 opacity 卡在 0.52）。
+     改成一帧之后再恢复 transition，天然避开同帧合算。 */
+  function killSprite(e) {
+    if (!e) return;
+    e.style.transition = 'none';
+    e.classList.remove('on', 'dim', 'lit');
+    e._offAt = 0;
+    setTimeout(function () {
+      if (!e.classList.contains('on')) e.style.transition = '';
+    }, 40);
+  }
+
   function castSet(list) {
-    for (var k in spriteEls) spriteEls[k].classList.remove('on');
-    if (!list) { elSprites.setAttribute('data-count', '0'); return; }
-    var pos = POS_TABLE[list.length] || ['left', 'c1', 'c2', 'right'];
-    elSprites.setAttribute('data-count', String(list.length));
-    for (var i = 0; i < list.length; i++) {
-      var e = spriteFor(list[i]);
-      e.style.display = '';
-      e.setAttribute('data-pos', pos[i] || 'center');
-      (function (el) { setTimeout(function () { el.classList.add('on'); }, 30); })(e);
-    }
+    elSprites.setAttribute('data-count', (list && list.length) ? '1' : '0');
+    stageSolo((list && list.length) ? list[0] : null);
   }
-  /* 说话者聚焦：单人场景别人直接退场（不再出现两个立绘叠在中间），
-     多人场景别人变暗 + 缩到侧后，形成前后层次。 */
+
   function focusChar(who, ex) {
-    if (!who || !spriteEls[who]) return;
-
-    var onList = [];
-    for (var k0 in spriteEls) {
-      if (spriteEls[k0].classList.contains('on')) onList.push(k0);
-    }
-    /* 手机竖屏：屏幕太窄，多人并排会挤成一团 —— 只保留说话者 */
-    var portrait = false;
-    try { portrait = window.matchMedia('(orientation: portrait)').matches; } catch (e0) {}
-    var solo = onList.length <= 1 || portrait;
-
-    for (var k in spriteEls) {
-      var e = spriteEls[k];
-      if (k === who) continue;
-      if (!e.classList.contains('on')) { e.classList.remove('dim'); continue; }
-      if (solo) {
-        e.classList.remove('on', 'dim');          // 单人 / 竖屏：退场
-      } else {
-        e.classList.add('dim');                    // 多人横屏：退到旁边变暗
-      }
-    }
-
-    var el = spriteEls[who];
-    el.className = 'sprite on' + (ex ? ' ex-' + ex : '');
-    if (solo) el.setAttribute('data-pos', 'center');
-    if (SET.shake && ex === 'surprise') {
-      el.classList.add('shake');
-      setTimeout(function () { el.classList.remove('shake'); }, 520);
-    }
+    stageSolo(who, ex);
   }
 
-  /* 竖屏只保留一个立绘（旁白/内心独白时也要清理，否则四个人会一直叠着） */
-  function ensureSoloSprite(preferWho) {
-    var portrait = false;
-    try { portrait = window.matchMedia('(orientation: portrait)').matches; } catch (e) {}
-    if (!portrait) return;
-    var keep = (preferWho && spriteEls[preferWho] && spriteEls[preferWho].classList.contains('on')) ? preferWho : null;
-    if (!keep) {
-      for (var k in spriteEls) {
-        if (spriteEls[k].classList.contains('on')) { keep = k; break; }
+  /* 兼容旧调用点：现在恒为单人，这里只负责兜底清掉多余的那一个 */
+  function ensureSoloSprite() {
+    var n = 0, extra = null;
+    for (var k in spriteEls) {
+      if (spriteEls[k].classList.contains('on')) {
+        n++;
+        if (k !== curSprite) extra = spriteEls[k];
       }
     }
-    for (var k2 in spriteEls) {
-      if (k2 === keep) continue;
-      spriteEls[k2].classList.remove('on', 'dim');
-    }
-    if (keep && spriteEls[keep]) {
-      var el = spriteEls[keep];
-      el.classList.remove('dim');
-      el.classList.add('on');
-      el.setAttribute('data-pos', 'center');
-    }
+    if (n > 1 && extra) extra.classList.remove('on', 'dim');
   }
 
   function hideAll() {
-    for (var k in spriteEls) spriteEls[k].classList.remove('on', 'dim');
+    curSprite = null;
+    var t = Date.now();
+    for (var k in spriteEls) {
+      spriteEls[k].classList.remove('on', 'dim', 'lit');
+      spriteEls[k]._offAt = t;
+    }
   }
 
   /* ------------------------------------------------------------------ 打字机 */
@@ -427,6 +480,13 @@
     if (node.day !== undefined) { S.day = node.day; updateHud(); }
     if (node.slot !== undefined) { S.slot = node.slot; updateHud(); }
     if (node.onEnter) node.onEnter(S);
+    /* 方案：节点可以声明 route(S) 直接返回下一个节点 id —— 用来做「按 flag 分派」，
+       不用再摆一排「……」假选项给玩家点。 */
+    if (typeof node.route === 'function') {
+      var tgt = null;
+      try { tgt = node.route(S); } catch (eR) { console.warn('[story] route error', eR); }
+      if (tgt) { runNode(tgt); return; }
+    }
     step();
   }
 
@@ -450,12 +510,11 @@
       case 'bg': setBg(st.bg); return;
       case 'cast': castSet(st.list); return;
       case 'enter': {
-        var e = spriteFor(st.who); e.style.display = '';
-        e.setAttribute('data-pos', st.pos || 'center');
-        setTimeout(function () { e.classList.add('on'); }, 20);
+        spriteFor(st.who).style.display = '';
+        stageSolo(st.who, st.ex);
         return;
       }
-      case 'exit': if (spriteEls[st.who]) spriteEls[st.who].classList.remove('on'); return;
+      case 'exit': if (curSprite === st.who) stageSolo(null); return;
       case 'hide': hideAll(); return;
       case 'line': {
         var text = pickGender(st);
@@ -740,6 +799,7 @@
   function resetFx() {
     camZ = 1; camX = 50; camY = 50;
     if (elBgWrap) { applyCam(0); }
+    hideAll();
     if (elStage) {
       elStage.classList.remove('cine');
       elStage.classList.remove('spotlight');

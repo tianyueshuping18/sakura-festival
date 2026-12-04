@@ -1117,7 +1117,6 @@ STORY.d4_roof_leave = {
 
 STORY.d4_roof2 = {
   bg: 'rooftop', cast: ['mio'], day: 4, slot: '天台',
-  next: 'd4_roof3',
   steps: [
     N('身后有脚步声。'),
     C('mio'),
@@ -1297,6 +1296,58 @@ STORY.br_truth = {
     I('（七年前，第五个人是谁。）'),
     I('（为什么被涂掉。为什么没有人提。）'),
     N('这一次，我不是来猜的。')
+  ]
+};
+
+/* --- 真相线 Day5：只有线索够多（3 条以上）才会走到这里 --- */
+STORY.r_truth_1 = {
+  bg: 'archive', cast: [], day: 5, slot: '旧档案室', next: 'r_truth_2',
+  steps: [
+    ZOOM(1.10, 2600, 46, 40),
+    TINT('cool'),
+    N('档案室的灯管坏了一根，一直在闪。'),
+    N('我把六个纸箱拖到地上，一个一个拆。'),
+    N('第一个：往届的收支表。'),
+    N('第二个：道具清单，纸已经脆了。'),
+    N('第三个：花名册。'),
+    N('我翻到七年前那一页。'),
+    N('五个名字。最后一个被涂掉了。'),
+    N('涂得很用力，笔尖把纸划破了。'),
+    FLASH(0.40, 520),
+    I('（不是随手涂的。）'),
+    I('（是有人反复涂了三遍以上。）'),
+    N('我把纸举起来，对着灯。'),
+    N('光透过去，底下还有一层压痕。'),
+    N('我拿铅笔在上面轻轻扫了一层。'),
+    ZOOM(1.16, 1900, 50, 44),
+    FLASH(0.28, 420),
+    N('两个字浮出来。'),
+    N('「雨　宫」。'),
+    { t: 'shake' },
+    I('（……雨宫。）'),
+    { t: 'flag', k: 'found_name', v: true },
+    CL('fifth_name', '被涂掉的姓氏')
+  ]
+};
+
+STORY.r_truth_2 = {
+  bg: 'archive', cast: [], day: 5, slot: '旧档案室', next: 'd5_end',
+  steps: [
+    N('我坐在地上，把六张海报按年份摊开。'),
+    N('第七年那张，第五个位置是空的。'),
+    N('不是没画——是被刮掉了。'),
+    N('刮痕的方向，从上往下。'),
+    SPOT(null),
+    N('和花名册上那道涂痕，一模一样。'),
+    FLASH(0.34, 560),
+    I('（是同一个人做的。）'),
+    I('（而且这个人，现在还在学校里。）'),
+    N('我把海报卷回去，一张一张塞回筒里。'),
+    N('灯关了。'),
+    TINT('none'),
+    ZOOM(1.0, 1500),
+    N('明天再来看一次。'),
+    CL('same_hand', '同一个人的手')
   ]
 };
 
@@ -2041,17 +2092,19 @@ window.STORY = STORY;
 /* 路线分流：在引擎里通过 onEnter 改写不现实，这里直接用条件选择节点替换 */
 STORY.d6_route_dispatch = {
   bg: 'gate', cast: [], day: 6, slot: '校门',
-  steps: [
-    {
-      t: 'choice', opts: [
-        { l: '……', cond: function (S) { return S.flags.route === 'chinatsu'; }, go: 'd6_chinatsu' },
-        { l: '……', cond: function (S) { return S.flags.route === 'mio'; },      go: 'd6_mio' },
-        { l: '……', cond: function (S) { return S.flags.route === 'yui'; },      go: 'd6_yui' },
-        { l: '……', cond: function (S) { return S.flags.route === 'chikage'; },  go: 'd6_chikage' },
-        { l: '……', cond: function (S) { return true; },                          go: 'd6_truth' }
-      ]
-    }
-  ]
+  /* 按第 5 天选过的路线直接分派，玩家不需要再点一次「……」。 */
+  route: function (S) {
+    var r = (S.flags && S.flags.route) || '';
+    if (r === 'chinatsu') return 'd6_chinatsu';
+    if (r === 'mio') return 'd6_mio';
+    if (r === 'yui') return 'd6_yui';
+    if (r === 'chikage') return 'd6_chikage';
+    if (r === 'truth') return 'd6_truth';
+    return 'd6_truth';
+  },
+  /* 静态声明可达目标（引擎不用，给离线自检脚本用） */
+  routes: ['d6_chinatsu', 'd6_mio', 'd6_yui', 'd6_chikage', 'd6_truth'],
+  steps: []
 };
 
 STORY.d6_truth = {
