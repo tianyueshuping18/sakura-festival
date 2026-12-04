@@ -43,6 +43,8 @@
 
   /* ------------------------------------------------------------------ 舞台 */
   var elStage = $('#stage'), elBgA = $('#bgA'), elBgB = $('#bgB');
+  var elBgWrap = $('#bgWrap'), elFx = $('#fxLayer'), elSpotGlow = $('#spotGlow');
+  var elBarTop = $('#barTop'), elBarBot = $('#barBottom');
   var elSprites = $('#sprites'), elName = $('#nameplate'), elText = $('#dtext');
   var elNext = $('#nextmark'), elChoices = $('#choices'), elDlg = $('#dialogue');
   var elHudDay = $('#hudDay'), elHudSlot = $('#hudSlot');
@@ -202,26 +204,65 @@
     if (typeTimer) { clearTimeout(typeTimer); typeTimer = null; }
   }
 
+  /* ------------------------------------------------------ 台词文本标记
+     *强调*   → 暖色加粗
+     ~颤抖~  → 轻微抖动
+     剧本正文里没有裸的 * 或 ~（已核对 story.js），所以这两个符号可安全当标记。 */
+  function parseMarkup(str) {
+    var chars = [], cls = '', plain = '';
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (ch === '*' && cls !== 'tremble') {
+        if (cls === 'em') { cls = ''; continue; }
+        if (cls === '') { cls = 'em'; continue; }
+      }
+      if (ch === '~' && cls !== 'em') {
+        if (cls === 'tremble') { cls = ''; continue; }
+        if (cls === '') { cls = 'tremble'; continue; }
+      }
+      chars.push({ ch: ch, c: cls });
+      /* plain 永远不含 * 和 ~：语音文件名按纯文本哈希，标记不能漏进去 */
+      if (ch !== '*' && ch !== '~') plain += ch;
+    }
+    return { chars: chars, plain: plain };
+  }
+
+  var typeChars = [];
+  function appendChar(ch, c) {
+    if (ch == null || ch === '') return;
+    var s = document.createElement('span');
+    if (c) s.className = 'tx-' + c;
+    s.textContent = ch;
+    elText.appendChild(s);
+  }
+  function renderAllChars() {
+    elText.textContent = '';
+    for (var k = 0; k < typeChars.length; k++) appendChar(typeChars[k].ch, typeChars[k].c);
+  }
+
   function typeText(str, cls) {
     stopTyping();
     var gen = typeGen;
     elText.className = 'dtext' + (cls ? ' ' + cls : '');
     elText.textContent = '';
     elNext.classList.remove('on');
-    typeFull = str; typeDone = false;
+    var mk = parseMarkup(String(str == null ? '' : str));
+    typeChars = mk.chars;
+    typeFull = mk.plain; typeDone = false;
     var sp = speedNow();
-    if (sp === 0) { elText.textContent = str; typeDone = true; onTypeDone(); return; }
-    runTyping(str, 0, sp, gen);
+    if (sp === 0) { renderAllChars(); typeDone = true; onTypeDone(); return; }
+    runTyping(0, sp, gen);
   }
 
-  function runTyping(str, from, sp, gen) {
+  function runTyping(from, sp, gen) {
     var i = from;
     typing = setInterval(function () {
       if (gen !== typeGen) { clearInterval(typing); typing = null; return; }
-      if (i >= str.length) { clearInterval(typing); typing = null; typeDone = true; onTypeDone(); return; }
-      var ch = str.charAt(i);
-      elText.textContent += ch;
+      if (i >= typeChars.length) { clearInterval(typing); typing = null; typeDone = true; onTypeDone(); return; }
+      var tk = typeChars[i];
+      appendChar(tk.ch, tk.c);
       i++;
+      var ch = tk.ch;
       var extra = 0;
       if (ch === '，' || ch === '、' || ch === ',') extra = 52;
       else if (ch === '。' || ch === '！' || ch === '？' || ch === '…' || ch === '!' || ch === '?') extra = 125;
@@ -231,7 +272,7 @@
         typeTimer = setTimeout(function () {
           typeTimer = null;
           if (gen !== typeGen) return;
-          runTyping(str, at, sp, gen);
+          runTyping(at, sp, gen);
         }, extra);
       }
     }, sp);
@@ -249,7 +290,7 @@
   function finishTyping() {
     if (!typeDone) {
       stopTyping();
-      elText.textContent = typeFull; typeDone = true; onTypeDone();
+      renderAllChars(); typeDone = true; onTypeDone();
       return true;
     }
     return false;
@@ -263,24 +304,24 @@
     elName.style.setProperty('--nc', ch.color);
     elName.classList.add('on');
     focusChar(who, ex);
-    logPush(ch.name, text, who);
-    speakLine(who, text);
+    logPush(ch.name, parseMarkup(String(text || '')).plain, who);
+    speakLine(who, parseMarkup(String(text || '')).plain);
     typeText(text, '');
     waitingClick = false;
   }
   function narrate(text) {
     elName.classList.remove('on');
     ensureSoloSprite(null);
-    logPush('', text, 'narr');
-    speakNarr(text);
+    logPush('', parseMarkup(String(text || '')).plain, 'narr');
+    speakNarr(parseMarkup(String(text || '')).plain);
     typeText(text, 'narr');
     waitingClick = false;
   }
   function inner(text) {
     elName.classList.remove('on');
     ensureSoloSprite(null);
-    logPush('', text, 'me');
-    speakNarr(text);
+    logPush('', parseMarkup(String(text || '')).plain, 'me');
+    speakNarr(parseMarkup(String(text || '')).plain);
     typeText(text, 'inner');
     waitingClick = false;
   }
@@ -443,8 +484,112 @@
         return;
       case 'end': showEnding(st.id); return 'stop';
       case 'achievement': toast(st.text || '达成'); return;
+      /* ---------------- 镜头演出层 ---------------- */
+      case 'zoom': fxZoom(st); return;
+      case 'cam': fxCam(st); return;
+      case 'scene': return fxScene(st);
+      case 'flash': fxFlash(st); return;
+      case 'spot': fxSpot(st); return;
+      case 'cine': fxCine(st); return;
+      case 'tint': fxTint(st.v || st.tint); return;
+      case 'beat': fxBeat(st.who); return;
       default: return;
     }
+  }
+
+  /* ================================================================== 演出
+     镜头语言：推镜、黑场过场、闪白、聚光、电影黑边、调色、心跳脉冲。
+     全部是纯 CSS transform/opacity，不动画布，手机上也不掉帧。 */
+  var camZ = 1, camX = 50, camY = 50;
+  function applyCam(ms) {
+    if (!elBgWrap) return;
+    elBgWrap.style.transitionDuration = (ms || 900) + 'ms';
+    elBgWrap.style.transformOrigin = camX + '% ' + camY + '%';
+    elBgWrap.style.transform = 'scale(' + camZ + ')';
+  }
+  function fxZoom(st) {
+    camZ = (st.z == null) ? 1 : st.z;
+    if (st.ox != null) camX = st.ox;
+    if (st.oy != null) camY = st.oy;
+    applyCam(st.ms || 900);
+  }
+  function fxCam(st) {
+    if (st.z != null) camZ = st.z;
+    if (st.ox != null) camX = st.ox;
+    if (st.oy != null) camY = st.oy;
+    applyCam(st.ms || 1200);
+    if (st.spot !== undefined) fxSpot({ who: st.spot });
+    if (st.cine !== undefined) fxCine({ on: st.cine });
+    if (st.tint) fxTint(st.tint);
+  }
+  function setBgInstant(name) { setBg(name, true); }
+
+  function fxScene(st) {
+    var ms = st.ms || 800;
+    if (!elFx) { if (st.bg) setBg(st.bg); return; }
+    busy = true;
+    elFx.style.background = st.color || '#000';
+    elFx.style.transitionDuration = (ms / 2) + 'ms';
+    elFx.style.opacity = '1';
+    setTimeout(function () {
+      if (st.bg) setBgInstant(st.bg);
+      if (st.tint) fxTint(st.tint);
+      if (st.cine !== undefined) fxCine({ on: st.cine });
+      setTimeout(function () {
+        elFx.style.opacity = '0';
+        setTimeout(function () { busy = false; step(); }, ms / 2);
+      }, 50);
+    }, ms / 2);
+    return 'stop';
+  }
+
+  function fxFlash(st) {
+    if (!elFx) return;
+    elFx.style.background = st.color || '#fff';
+    elFx.style.transition = 'none';
+    elFx.style.opacity = String(st.a == null ? 0.82 : st.a);
+    void elFx.offsetWidth;
+    elFx.style.transitionDuration = (st.ms || 380) + 'ms';
+    elFx.style.opacity = '0';
+  }
+
+  function fxSpot(st) {
+    if (!elStage) return;
+    for (var k in spriteEls) { spriteEls[k].classList.remove('lit'); }
+    if (!st.who) {
+      elStage.classList.remove('spotlight');
+      if (elSpotGlow) elSpotGlow.style.opacity = '0';
+      return;
+    }
+    var posMap = { left: 20, center: 50, right: 80, c1: 34, c2: 66 };
+    var pos = 'center', e = spriteEls[st.who];
+    if (e) { pos = e.getAttribute('data-pos') || 'center'; e.classList.add('lit'); }
+    var x = posMap[pos] == null ? 50 : posMap[pos];
+    elStage.style.setProperty('--spotx', x + '%');
+    elStage.classList.add('spotlight');
+    if (elSpotGlow) elSpotGlow.style.opacity = '1';
+  }
+
+  function fxCine(st) {
+    if (!elStage) return;
+    var on = st.on !== false;
+    elStage.classList.toggle('cine', on);
+    if (elBarTop) elBarTop.classList.toggle('on', on);
+    if (elBarBot) elBarBot.classList.toggle('on', on);
+  }
+
+  function fxTint(v) {
+    if (!elStage) return;
+    elStage.setAttribute('data-tint', v || 'none');
+  }
+
+  function fxBeat(who) {
+    var e = who ? spriteEls[who] : null;
+    if (!e) return;
+    e.classList.remove('beat');
+    void e.offsetWidth;
+    e.classList.add('beat');
+    setTimeout(function () { e.classList.remove('beat'); }, 700);
   }
 
   function pickGender(st) {
@@ -592,9 +737,26 @@
   }
 
   /* ------------------------------------------------------------------ 起始 */
+  function resetFx() {
+    camZ = 1; camX = 50; camY = 50;
+    if (elBgWrap) { applyCam(0); }
+    if (elStage) {
+      elStage.classList.remove('cine');
+      elStage.classList.remove('spotlight');
+      elStage.setAttribute('data-tint', 'none');
+      elStage.style.removeProperty('--spotx');
+    }
+    if (elBarTop) elBarTop.classList.remove('on');
+    if (elBarBot) elBarBot.classList.remove('on');
+    if (elSpotGlow) elSpotGlow.style.opacity = '0';
+    for (var k in spriteEls) { spriteEls[k].classList.remove('lit'); }
+    if (elFx) { elFx.style.transition = 'none'; elFx.style.opacity = '0'; }
+  }
+
   function beginGame(gender) {
     unlockAudio();
     S = freshState(gender);
+    resetFx();
     showScreen('stage');
     elOverlay.classList.add('on');
     setTimeout(function () {
@@ -1027,5 +1189,25 @@
   })();
   bindTools();
   syncTools();
+  /* 调试/自检接口：只在控制台或自动化脚本里用，不影响正常游玩 */
+  window.__galDebug = {
+    advance: function () { advance(); },
+    finishType: function () { finishTyping(); advance(); },
+    state: function () { return S; },
+    fx: function () {
+      return {
+        node: S ? S.node : null,
+        cine: elStage ? elStage.classList.contains('cine') : false,
+        tint: elStage ? elStage.getAttribute('data-tint') : null,
+        spotlight: elStage ? elStage.classList.contains('spotlight') : false,
+        cam: elBgWrap ? (elBgWrap.style.transform || 'none') : null,
+        barOn: elBarTop ? elBarTop.classList.contains('on') : false,
+        txEm: document.querySelectorAll('#dtext .tx-em').length,
+        txTremble: document.querySelectorAll('#dtext .tx-tremble').length,
+        sprites: document.querySelectorAll('.sprite.on').length,
+        lit: document.querySelectorAll('.sprite.lit').length
+      };
+    }
+  };
   console.log('%c 第五个筒 · engine ready ',  'background:#7c2fc9;color:#fff;padding:2px 6px');
 })();

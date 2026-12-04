@@ -69,6 +69,16 @@ function T(day, slot) { return { t: 'time', day: day, slot: slot }; }
 function GO(n) { return { t: 'go', node: n }; }
 function CG(id) { return { t: 'cg', id: id }; }
 
+/* --- 镜头演出 helper（20261204h） --- */
+function ZOOM(z, ms, ox, oy) { return { t: 'zoom', z: z, ms: ms || 900, ox: ox, oy: oy }; }
+function CAM(o) { var c = { t: 'cam' }; for (var k in o) c[k] = o[k]; return c; }
+function SCENE(bg, ms) { return { t: 'scene', bg: bg, ms: ms || 900 }; }
+function FLASH(a, ms) { return { t: 'flash', a: a, ms: ms || 380 }; }
+function SPOT(who) { return { t: 'spot', who: who }; }
+function CINE(on) { return { t: 'cine', on: on !== false }; }
+function TINT(v) { return { t: 'tint', v: v }; }
+function BEAT(who) { return { t: 'beat', who: who }; }
+
 /* =============================================================== 序章 */
 var STORY = {};
 
@@ -76,6 +86,8 @@ STORY.prologue = {
   bg: 'gate', cast: [], day: 0, slot: '四月　转学第一天',
   next: 'p_class',
   steps: [
+    CINE(true),
+    ZOOM(1.055, 3400, 50, 46),
     N('四月的风把樱花吹得像在下雪。'),
     N('私立樱丘学园的正门比照片里高，也比照片里旧。'),
     N('今天是转学第一天。'),
@@ -85,7 +97,8 @@ STORY.prologue = {
     B('hallway'),
     N('走廊里全是脚步声。有人在跑，有人在喊，有人在笑。'),
     N('樱花从窗外飘进来，落在鞋柜上，没人去扫。'),
-    I('（这所学校，好像不太管这些事。）')
+    I('（这所学校，好像不太管这些事。）'),
+    CINE(false)
   ]
 };
 
@@ -99,7 +112,10 @@ STORY.p_class = {
     I('（……然后呢。然后该说什么。）'),
     N('沉默持续了大概三秒。'),
     N('第四秒，教室最后排有人举手——不对，是直接把整条手臂甩了起来。'),
+    FLASH(0.30, 460),
+    SPOT('chinatsu'),
     L('chinatsu', 'happy', '「你！新来的！坐我前面吧，那儿空着！」'),
+    BEAT('chinatsu'),
     N('她站起来，椅子在地上拖出一声长响。'),
     L('chinatsu', 'smile', '「我叫日向千夏。日向的日向，千夏的千夏。」'),
     I('（……这解释等于没解释。）'),
@@ -118,7 +134,7 @@ STORY.p_chinatsu = {
     G('chinatsu', 'surprise',
       '「学生会那边说，樱丘祭执行委员会今年人数不够，要解散。」',
       '「学生会那边说，樱丘祭执行委员会今年人数不够，要解散。」'),
-    L('chinatsu', 'sad', '「现在只有四个人。四个！你知道四个人办一场全校的祭典是什么概念吗。」'),
+    L('chinatsu', 'sad', '「现在只有*四个人*。四个！你知道四个人办一场全校的祭典是什么概念吗。」'),
     I('（我不知道。我连樱丘祭是什么都不知道。）'),
     { t: 'choice', opts: [
       { l: '「好。」什么也没问就跟着走。',
@@ -400,6 +416,8 @@ STORY.d1_noon = {
   bg: 'clubroom', cast: ['mio', 'chinatsu', 'yui', 'chikage'], day: 1, slot: '委员会室',
   next: 'd1_roam',
   steps: [
+    CINE(true),
+    ZOOM(1.06, 2800, 50, 44),
     N('委员会室里，五张椅子围着一张拼起来的桌子。'),
     N('桌上摊着五个海报筒。四个是她们的，一个是昨天我从档案室拿上来的。'),
     L('yui', 'smile', '「来来来，都打开看看！我还没见过大家画的东西呢。」'),
@@ -407,18 +425,23 @@ STORY.d1_noon = {
     N('千夏的筒里，是贴满贴纸的草稿，边角还画着小花。'),
     N('结衣的筒里，是整整齐齐的手写字，一行一行，像账本。'),
     N('千景的筒里，只有一张，但配色凶得吓人。'),
-    N('澪的筒里，什么都没有。'),
+    SPOT('mio'),
+    N('澪的筒里，*什么都没有*。'),
     L('mio', 'serious', '「我还没开始。」'),
     L('chikage', 'smile', '「委员长也会拖稿啊。」'),
     L('mio', 'serious', '「……我在想一件事。」'),
     N('她把那卷旧筒往桌子中间推了推。'),
     L('mio', 'serious', '「七年前的那届，也是五个人。」'),
+    SPOT(null),
+    FLASH(0.22, 520),
     N('屋里安静下来。'),
     L('chinatsu', 'surprise', '「诶？真的假的？」'),
     L('mio', 'serious', '「海报上的签名是五个。」'),
     L('yui', 'sad', '「可是画上……只有四个人啊。」'),
     L('chikage', 'serious', '「第五个被涂了。」'),
-    N('没有人说话。风把窗户吹得响了一下。')
+    ZOOM(1.0, 1700),
+    N('没有人说话。风把窗户吹得响了一下。'),
+    CINE(false)
   ]
 };
 
@@ -1064,14 +1087,20 @@ STORY.d4_roof_photo = {
 STORY.d4_roof_touch = {
   bg: 'rooftop', cast: [], day: 4, slot: '天台', next: 'd4_roof2',
   steps: [
+    ZOOM(1.12, 2200, 50, 58),
     N('我把手指按进刻痕里。'),
     N('金属很凉。凹槽的边缘被磨得很圆——刻了很久了。'),
     N('——忽然，脑子里闪了一下。'),
     { t: 'shake' },
+    FLASH(0.72, 240),
+    TINT('memory'),
     N('不是我的记忆。'),
     N('是一个声音，很模糊，像隔着一层水：'),
-    N('「……就算只有四天，也算过。」'),
+    N('「……就算只有四天，~也算过~。」'),
     N('然后什么都没有了。'),
+    FLASH(0.42, 460),
+    TINT('none'),
+    ZOOM(1.0, 1400),
     I('（谁的声音。）'),
     { t: 'flag', k: 'flashback', v: true }
   ]
@@ -1285,6 +1314,8 @@ STORY.r_chinatsu_1 = {
 STORY.r_chinatsu_2 = {
   bg: 'field', cast: ['chinatsu'], day: 5, slot: '操场',
   steps: [
+    SPOT('chinatsu'),
+    ZOOM(1.09, 2400, 50, 40),
     N('她站起来，拍了拍裙子上的土。'),
     L('chinatsu', 'smile', '「好啦，别这个表情。」'),
     L('chinatsu', 'smile', '「你说点什么吧。说什么都行。」'),
@@ -1339,6 +1370,9 @@ STORY.r_mio_1 = {
 STORY.r_mio_2 = {
   bg: 'library', cast: ['mio'], day: 5, slot: '图书馆',
   steps: [
+    SPOT('mio'),
+    ZOOM(1.08, 2600, 50, 42),
+    TINT('cool'),
     L('mio', 'sad', '「七年前，我姐姐也站在这里，把五张退任书收起来。」'),
     L('mio', 'sad', '「她办成了樱丘祭。办得很漂亮。」'),
     L('mio', 'sad', '「然后第五个人走了，剩下四个人，再也没有一起出现过。」'),
@@ -1396,11 +1430,14 @@ STORY.r_yui_1 = {
 STORY.r_yui_2 = {
   bg: 'field', cast: ['yui'], day: 5, slot: '保健室',
   steps: [
+    SPOT('yui'),
+    ZOOM(1.10, 2600, 50, 40),
     N('窗外传来操场的声音。哨子、笑声、球撞地的闷响。'),
     L('yui', 'sad', '「樱丘祭那天，我大概在病床上。」'),
     L('yui', 'sad', '「你们会把走廊弄得很好看吧。」'),
     L('yui', 'smile', '「拍照片给我看啊。」'),
-    N('她说这句话的时候，终于哭了。'),
+    FLASH(0.30, 620),
+    N('她说这句话的时候，*终于哭了*。'),
     { t: 'choice', opts: [
       { l: '「那你更要来看。我们把走廊搬到你窗前。」',
         go: 'r_yui_3a', eff: { aff: { yui: 9 } } },
@@ -1452,6 +1489,8 @@ STORY.r_chikage_1 = {
 STORY.r_chikage_2 = {
   bg: 'rooftop', cast: ['chikage'], day: 5, slot: '天台',
   steps: [
+    SPOT('chikage'),
+    ZOOM(1.07, 2600, 50, 38),
     N('风把她的头发全吹乱了。'),
     N('她没有去整理。'),
     L('chikage', 'sad', '「我一直在想一件事。」'),
@@ -1887,6 +1926,9 @@ STORY.d7_roof = {
 STORY.d7_final = {
   bg: 'rooftop', cast: [], day: 7, slot: '天台',
   steps: [
+    CINE(true),
+    ZOOM(1.08, 4200, 50, 38),
+    TINT('warm'),
     N('风从背后吹过来。'),
     N('远处有人在收拾摊位。'),
     { t: 'choice', opts: [
@@ -1907,6 +1949,8 @@ STORY.d7_final = {
 
 /* --- 结局 --- */
 STORY.end_normal = { bg: 'rooftop', cast: [], day: 7, slot: '天台', end: 'normal', steps: [
+  TINT('cool'),
+  ZOOM(0.96, 5200, 50, 50),
   N('我把笔记本合上，放回包里。'),
   N('什么都不写。'),
   N('这一周就这样过去了。'),
@@ -1917,6 +1961,8 @@ STORY.end_normal = { bg: 'rooftop', cast: [], day: 7, slot: '天台', end: 'norm
 ]};
 
 STORY.end_good = { bg: 'rooftop', cast: [], day: 7, slot: '天台', end: '@good', steps: [
+  TINT('warm'),
+  ZOOM(1.10, 5200, 50, 42),
   N('我在笔记本的最后一页，写下一行字：'),
   N('「明年还一起。」'),
   N('然后把本子合上。'),
@@ -1928,12 +1974,15 @@ STORY.end_good = { bg: 'rooftop', cast: [], day: 7, slot: '天台', end: '@good'
 ]};
 
 STORY.end_true = { bg: 'rooftop', cast: [], day: 7, slot: '天台', end: 'true_e', steps: [
+  TINT('memory'),
+  ZOOM(1.06, 4600, 50, 46),
   N('我把七年前那卷筒打开。'),
   N('把那张发黄的海报，摊在天台的地上。'),
   N('黄昏的风把它压住。'),
   N('四个人站在画里，看着落日。'),
   N('第五个位置，一片白。'),
   N('门开了。四个人一起上来。'),
+  FLASH(0.55, 700),
   C('mio', 'yui', 'chikage', 'chinatsu'),
   L('chinatsu', 'surprise', '「这、这是什么……」'),
   L('yui', 'sad', '「七年前的……」'),
@@ -1968,6 +2017,8 @@ STORY.end_true = { bg: 'rooftop', cast: [], day: 7, slot: '天台', end: 'true_e
 ]};
 
 STORY.end_hidden = { bg: 'rooftop', cast: [], day: 7, slot: '天台', end: 'hidden', steps: [
+  TINT('warm'),
+  ZOOM(1.12, 5600, 50, 40),
   N('我把自己那个空筒拿起来。'),
   N('里面什么都没有。'),
   N('从一开始就是空的。'),
