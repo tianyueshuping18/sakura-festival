@@ -402,7 +402,6 @@
 
 /* 竖屏：只显示说话者，位置永远居中，尺寸始终按单人算（不要被桌面的人数控窄） */
 @media (orientation: portrait){
-  .sprite[data-pos="c1"],.sprite[data-pos="c2"]{left:50% !important}
   .sprites[data-count="2"] .sprite img,
   .sprites[data-count="3"] .sprite img,
   .sprites[data-count="4"] .sprite img,

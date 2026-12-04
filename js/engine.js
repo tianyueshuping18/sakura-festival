@@ -158,6 +158,30 @@
       setTimeout(function () { el.classList.remove('shake'); }, 520);
     }
   }
+
+  /* 竖屏只保留一个立绘（旁白/内心独白时也要清理，否则四个人会一直叠着） */
+  function ensureSoloSprite(preferWho) {
+    var portrait = false;
+    try { portrait = window.matchMedia('(orientation: portrait)').matches; } catch (e) {}
+    if (!portrait) return;
+    var keep = (preferWho && spriteEls[preferWho] && spriteEls[preferWho].classList.contains('on')) ? preferWho : null;
+    if (!keep) {
+      for (var k in spriteEls) {
+        if (spriteEls[k].classList.contains('on')) { keep = k; break; }
+      }
+    }
+    for (var k2 in spriteEls) {
+      if (k2 === keep) continue;
+      spriteEls[k2].classList.remove('on', 'dim');
+    }
+    if (keep && spriteEls[keep]) {
+      var el = spriteEls[keep];
+      el.classList.remove('dim');
+      el.classList.add('on');
+      el.setAttribute('data-pos', 'center');
+    }
+  }
+
   function hideAll() {
     for (var k in spriteEls) spriteEls[k].classList.remove('on', 'dim');
   }
@@ -246,6 +270,7 @@
   }
   function narrate(text) {
     elName.classList.remove('on');
+    ensureSoloSprite(null);
     logPush('', text, 'narr');
     speakNarr(text);
     typeText(text, 'narr');
@@ -253,6 +278,7 @@
   }
   function inner(text) {
     elName.classList.remove('on');
+    ensureSoloSprite(null);
     logPush('', text, 'me');
     speakNarr(text);
     typeText(text, 'inner');
