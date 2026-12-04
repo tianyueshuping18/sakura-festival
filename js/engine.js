@@ -476,7 +476,7 @@
   function updateHud() {
     var d = S.day;
     elHudDay.textContent = d <= 0 ? '序　章' : '第 ' + d + ' 天';
-    elHudSlot.textContent = S.slot || '';
+    elHudSlot.textContent = (S.gender === 'f' ? '♀ ' : '♂ ') + (S.slot || '');
   }
 
   /* ------------------------------------------------------------------ 时间转场 */
